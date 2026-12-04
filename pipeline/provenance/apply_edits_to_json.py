@@ -40,6 +40,9 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CORPUS = SCRIPT_DIR / "validated_career_graphs"
 DEFAULT_EDITS = SCRIPT_DIR / "edits"
@@ -51,17 +54,6 @@ FORMAT_VERSION = "1.0"
 # persons[0].social_statuses[1].subtype → [('persons',0),('social_statuses',1),('subtype',None)]
 TOKEN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)((?:\[\d+\])*)")
 INDEX_RE = re.compile(r"\[(\d+)\]")
-
-# value_history に残すべき EntityReference 属性。statement 系は _vN 版を持つため不要。
-# create_rdf_himiko.HISTORY_FIELD_PREDICATE と対応する。
-HISTORY_FIELDS = {
-    "person_name", "person_name_readable", "praenomen", "nomen", "cognomen",
-    "person_name_normalized", "gender", "gender_evidence", "ethnicity",
-    "ethnicity_evidence", "social_status", "social_status_evidence",
-    "age_at_death", "age_at_death_evidence",
-    "community_name", "community_name_normalized", "community_type", "evidence",
-}
-
 
 def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -140,22 +132,6 @@ def read_path(record, steps):
 def field_label(path):
     """'persons[0].cognomen' → 'persons[].cognomen'（generated_fields 形式）."""
     return re.sub(r"\[\d+\]", "[]", path)
-
-
-def history_path(path):
-    """value_history 用のパス表記に変換する.
-
-    create_rdf_himiko.HISTORY_PATH_RE は 'person/0.cognomen' を期待しており、
-    差分の 'persons[0].cognomen' とは別形式。変換できない（EntityReference
-    属性でない）場合は None を返す。
-    """
-    m = re.fullmatch(r"(persons|communities)\[(\d+)\]\.([A-Za-z0-9_]+)", path)
-    if not m:
-        return None
-    kind = "person" if m.group(1) == "persons" else "community"
-    if m.group(3) not in HISTORY_FIELDS:
-        return None
-    return f"{kind}/{m.group(2)}.{m.group(3)}"
 
 
 # ── 検証 ──────────────────────────────────────────────────────────────────────
@@ -243,17 +219,13 @@ def check_conflicts(record, edits):
 
 # ── 適用 ──────────────────────────────────────────────────────────────────────
 
-def apply_edits(record, edits, activity, timestamp):
+def apply_edits(record, edits):
     """差分をレコードに適用する。適用した path の一覧を返す.
 
     配列への add/remove は、同一配列内で添字がずれないよう降順に処理する
     （仕様 §3.1）。差分の添字は「適用前の状態」を基準としているため。
+    変える前の値は呼び出し側が change_log で記録する。
     """
-    try:
-        from _provenance_utils import record_superseded_value
-    except ImportError:
-        record_superseded_value = None
-
     ordered = sorted(
         edits,
         key=lambda e: (
@@ -269,15 +241,6 @@ def apply_edits(record, edits, activity, timestamp):
         container, key, i = resolve_parent(record, steps)
 
         if op == "replace":
-            old = read_path(record, steps)
-            # 上書きされる値を value_history に残す。EntityReference 属性は
-            # _vN 版を持たないため、ここで残さないと JSON からも RDF からも消える。
-            hp = history_path(path)
-            if hp and record_superseded_value:
-                record_superseded_value(
-                    record, path=hp, field_label=field_label(path),
-                    old_value=old, superseded_by=activity,
-                    superseded_at=timestamp)
             if i is None:
                 container[key] = e["new_value"]
             else:
@@ -417,7 +380,8 @@ def main():
 
         ts = now_iso()
         activity = make_activity(payload, [e["path"] for e in payload["edits"]], ts)
-        applied = apply_edits(record, payload["edits"], activity, ts)
+        before = change_log.snapshot(record)
+        applied = apply_edits(record, payload["edits"])
         activity["generated_fields"] = sorted({field_label(p) for p in applied})
         # 人手で入れた値の fingerprint（パスは差分の表記のまま）。
         # compute_assessment_status.py が現在値と照合し、一致する項目を
@@ -428,7 +392,12 @@ def main():
         for e in payload["edits"]:
             if e["op"] in ("replace", "add"):
                 activity["corrected_values"].update(leaf_fingerprints(e["new_value"], e["path"]))
-        record.setdefault("_provenance", {}).setdefault("activities", []).append(activity)
+        # 変えた箇所と変える前の値を記録して追記する。差分が元の値と同じ値を
+        # 入れただけ（変化なし）でも、人が確認した記録として activity は残す。
+        if not change_log.commit(record, before, activity):
+            activity["changes"] = {"add": [], "replace": {}, "remove": {}}
+            activity["after_fp"] = change_log.after_fingerprint(record, activity["changes"])
+            record.setdefault("_provenance", {}).setdefault("activities", []).append(activity)
 
         print(f"[適用] {path.name}  ({len(applied)} 件)")
         for p in applied[:4]:

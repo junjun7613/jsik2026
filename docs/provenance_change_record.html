@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>データ変更記録の仕組み</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for the project's researchers
+   IDEA an append-only ledger: each processing run is a line entry that also states what it changed and the value it replaced
+   PICTURE one real statement of one real inscription traced across all runs, in three lanes (runs / recorded changes / RDF versions)
+   COLOUR white, ink #101418, slate, yellow slab for the key figure, coral only where the record is incomplete
+   TYPE Manrope 800 for figures and titles + Noto Sans JP for text
+   LAYOUT finding and figures across the top, ledger figure full width, then JSON→RDF rows, manual-edit flow, gaps table */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--slate:light-dark(#5b6672,#9aa5b1);--rule:light-dark(#d9dde2,#2c333b);--panel:light-dark(#f4f5f7,#181e25);--yel:#ffd84a;--yel-ink:#101418;--coral:light-dark(#c8371e,#ff7a5c);--hl:light-dark(#fff4c2,#3a3313)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(30px,4.2vw,46px)/1.12 Manrope,"Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font:700 clamp(21px,2.4vw,26px)/1.3 Manrope,"Noto Sans JP",sans-serif;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:17px;max-width:70ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:0;margin-top:22px;border-top:1px solid var(--rule)}
+.fg{padding:14px 18px 12px 0}
+.fg b{display:block;font:800 clamp(30px,4vw,42px)/1.1 Manrope,sans-serif;font-variant-numeric:tabular-nums}
+.fg span{font-size:14px;color:var(--slate)}
+.fg.key{background:var(--yel);color:var(--yel-ink);padding-left:16px}
+.fg.key span{color:#3b3520}
+.scroll{overflow-x:auto}
+figure{margin:18px 0 0}
+figcaption{font-size:14px;color:var(--slate);margin-top:8px;max-width:80ch}
+svg text{font-family:"Noto Sans JP",Manrope,sans-serif;fill:currentColor}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+svg text[style*="#101418"]{stroke:none}
+svg .mono{font-family:Manrope,sans-serif}
+.ledger{min-width:820px;width:100%;height:auto;display:block}
+code{font-family:ui-monospace,"SFMono-Regular",Menlo,monospace;font-size:.88em;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:3px}
+.map{display:grid;gap:14px;margin-top:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 9em minmax(0,1.25fr);align-items:stretch;border-top:1px solid var(--rule);padding-top:14px}
+.cell h3{font:700 16px/1.4 Manrope,"Noto Sans JP",sans-serif;margin:0 0 4px}
+.cell p{font-size:15px;margin:0 0 6px}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--slate);text-align:center;padding:0 8px}
+.arrow i{display:block;width:100%;height:2px;background:var(--ink);position:relative;margin:6px 0}
+.arrow i::after{content:"";position:absolute;right:-1px;top:-5px;border:6px solid transparent;border-left:9px solid var(--ink);border-right:0}
+pre{overflow-x:auto;background:var(--panel);border-left:3px solid var(--rule);padding:10px 12px;font:13px/1.5 ui-monospace,Menlo,monospace;margin:6px 0 0}
+.gap{border-left-color:var(--coral)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.flow{width:100%;height:auto;display:block;min-width:620px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:3px;background:var(--yel);color:var(--yel-ink);white-space:nowrap}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:700;font-size:14px;color:var(--slate);border-bottom:2px solid var(--ink)}
+td.n{text-align:right;font:700 16px Manrope,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+td:first-child{font-weight:700}
+.alt{background:var(--panel)}
+.small{font-size:14px;color:var(--slate)}
+@media(max-width:760px){.row{grid-template-columns:minmax(0,1fr)}.arrow{flex-direction:row;gap:10px;justify-content:flex-start;padding:4px 0}.arrow i{width:40px;transform:rotate(90deg)}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;text-align:right}.stack td::before{content:attr(data-l);font-weight:400;color:var(--slate);text-align:left}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>処理は「何を変えたか」と変える前の値を残し、RDF の版はそこから作られる</h1>
+<p class="lead">正本は <code>validated_career_graphs</code> の JSON です。各レコードの <code>_provenance.activities[]</code> には、処理 1 回ごとに <b>変えた箇所と変える前の値</b>（<code>changes</code>）が追記されます。値の変わらなかった実行は記録しません。RDF（<code>create_rdf_himiko.py</code>）はこの記録から各処理の直後の状態を復元し、言明の版・処理どうしの関係・人物や共同体の旧値を作ります。仕様は <code>docs/CHANGE_LOG_SPEC.md</code>。</p>
+<div class="figs">
+<div class="fg"><b>51,941</b><span>変更記録を付けたレコード（全件、2026-12-04 移行）</span></div>
+<div class="fg"><b>547,672</b><span>記録した変更（追加 489,855・置き換え 57,817）</span></div>
+<div class="fg key"><b>0</b><span>旧方式と比べた最新版の中身の差（全 2,034 地名）</span></div>
+<div class="fg"><b>5,405,842</b><span>本番 Fuseki の quad（2026-12-05 入れ替え）</span></div>
+</div>
+</div>
+</header>
+
+<section class="band alt">
+<div class="wrap">
+<h2>実例：1 つの経歴の言明を、全処理にわたって追う</h2>
+<p>EDCS-17701284（Thignica）の人物 2、<code>career_path[0]</code>（adlectus de[curio]）。所在地の補完、v1.0 の分類（<code>senatorial</code>）、v1.1 の分類（<code>municipal</code>）がそれぞれ値を変え、そのたびに RDF の版が 1 つ増えます。この項目に触れなかった処理は版を作りません。</p>
+<figure>
+<div class="scroll">
+<svg class="ledger" viewBox="0 0 1000 470" role="img" aria-label="処理の記録、記録された変更、RDF の版の3段で、抽出・所在地補完・分類v1.0・分類v1.1がそれぞれcareer/2の版_v0から_v3を作る様子">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+<line x1="0" y1="150" x2="1000" y2="150" stroke="var(--rule)"/>
+<line x1="0" y1="275" x2="1000" y2="275" stroke="var(--rule)"/>
+<g font-size="14" font-weight="700">
+<text x="14" y="66">activities[]</text>
+<text x="14" y="200">changes</text>
+<text x="14" y="330">RDF の版</text>
+</g>
+<g font-size="12">
+<text x="14" y="86" style="fill:var(--slate)">処理の記録（追記）</text>
+<text x="14" y="220" style="fill:var(--slate)">この言明への変更</text>
+<text x="14" y="350" style="fill:var(--slate)">graph/…/claude</text>
+</g>
+<line x1="200" y1="78" x2="950" y2="78" stroke="currentColor" stroke-width="2"/>
+<g id="stations"></g>
+<g id="versions"></g>
+<text x="214" y="446" font-size="12.5" style="fill:var(--slate)">各版はその時点の全項目を持つ。新しい版は prov:wasRevisionOf で前の版を、hmkia:generatedBy で処理を指す。</text>
+</svg>
+</div>
+<figcaption>上段の駅は実際の activities[] の並び（等間隔で、時間の比率ではない）。enrich は 4 回、classify は object と social_status の 2 回をまとめている。v1.0 の記録は以前の方式で消されていたため、移行時に value_history から復元した（restored）。schema_fix は何を変えたかが分からず、changes を持たない。</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>1 つの変更記録から、RDF の 3 種類の記述が出る</h2>
+<p>JSON に版の概念はありません。生成時に、新しい処理から順に changes を巻き戻して各時点の状態を復元し、そこから組み立てます。巻き戻しの前には記録された指紋（<code>after_fp</code>）と照合し、記録の外で値が変わっていれば版を作りません。</p>
+<div class="map">
+<div class="row">
+<div class="cell"><h3><code>activities[].changes</code></h3><p><code>add: [パス]</code>・<code>replace: {パス: 前の値}</code>・<code>remove: {パス: 前の値}</code>。パスは <code>persons[2].career_path[0].position_tier</code> の形。人手校訂も <code>manual_edit</code> として同じ形で入る。</p></div>
+<div class="arrow">各 activity を Act に<i></i></div>
+<div class="cell"><h3><code>graph/provenance</code></h3><p>抽出だけが <code>hmkia:InterpretationCreationAct</code>、ほかは <code>InterpretationUpdateAct</code>。<code>hmkia:revises</code> は、その処理が置き換えた値を作った処理を指す。値を足しただけの処理は抽出を指す。移行で復元した処理には <code>rdfs:comment</code> が付く。</p></div>
+</div>
+<div class="row">
+<div class="cell"><h3>経歴・寄進・関係への変更</h3><p>その言明の範囲に触れた処理だけが対象。中身が前の版と同じになる処理は飛ばす。</p></div>
+<div class="arrow">変えた処理ごとに版を発行<i></i></div>
+<div class="cell"><h3><code>graph/{EDCS}/claude</code></h3><p>言明が <code>_v0</code>, <code>_v1</code>… の版を持ち、各版はその処理の直後の値を持つ。経歴・寄進は JSON の位置で、関係は（誰から・誰へ・どの共同体へ）と property で前の版と対応させる（関係はリストごと作り直されることがあるため）。</p></div>
+</div>
+<div class="row">
+<div class="cell"><h3>人物・共同体の属性への変更</h3><p>参照（EntityReference）は数百の言明から指されるので URI を変えられない。現在値は参照に置いたまま、置き換えられた値を別に出す。</p></div>
+<div class="arrow">旧値 1 件を 1 Entity に<i></i></div>
+<div class="cell"><h3><code>graph/{EDCS}/history</code></h3><p>述語の対応がある値はその述語で、リスト・dict や対応のない属性は <code>prov:value</code> に JSON で入れ、<code>rdfs:label</code> に属性の型を書く。どの属性も捨てない。実際の出力：</p>
+<pre>&lt;…/entityref/EDCS-27100530/person/0/has_career/0&gt;
+  a prov:Entity ;
+  prov:specializationOf &lt;…/entityref/EDCS-27100530/person/0&gt; ;
+  prov:value "false" ;
+  rdfs:label "persons[].has_career" ;
+  hmkia:generatedBy &lt;…/activity/extract_career_graph-…&gt; ;
+  prov:generatedAtTime "2026-04-21T18:18:11Z" ;
+  prov:wasInvalidatedBy &lt;…/activity/classify_social_status-v1.0-…&gt; ;
+  prov:invalidatedAtTime "2026-10-16T04:34:17Z" .</pre></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap two">
+<div>
+<h2>人手校訂も差分ファイルで入り、同じ記録に加わる</h2>
+<p>エディタは RDF に書かない。<code>edit_&lt;EDCS&gt;_&lt;editor&gt;.json</code> を出すだけで、<code>apply_edits_to_json.py</code> が差分の <code>old_value</code> と JSON の現在値を照合する（<code>docs/EDIT_DIFF_SPEC.md</code>）。</p>
+<p>一致すれば反映し、<code>manual_edit</code> の activity を changes 付きで追記する。値が結果として変わらなかった校訂も、確認の記録として残す。一致しなければ何も変えず conflict/ に移す。後から来た校訂が自動で勝つことはない。</p>
+<p><span class="tag">現状 0 件</span> <span class="small">反映済みの人手校訂はまだない。最初の校訂は、言明の次の版と、置き換えた処理を指す revises を作る。</span></p>
+</div>
+<figure style="margin:0">
+<div class="scroll">
+<svg class="flow" viewBox="0 0 620 300" role="img" aria-label="差分ファイルがpendingから照合を経てappliedかconflictに分かれ、反映時にJSONへmanual_editの変更記録が追記される流れ">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="var(--bg)" stroke="currentColor">
+<rect x="10" y="40" width="110" height="50"/>
+<rect x="160" y="40" width="110" height="50"/>
+<rect x="470" y="10" width="140" height="44"/>
+<rect x="470" y="96" width="140" height="44"/>
+<rect x="300" y="200" width="310" height="86" fill="var(--yel)" stroke="#101418"/>
+</g>
+<polygon points="375,20 440,65 375,110 310,65" fill="var(--panel)" stroke="currentColor"/>
+<g font-size="13" text-anchor="middle">
+<text x="65" y="62">エディタ</text><text x="65" y="80" font-size="11.5">差分を出力</text>
+<text x="215" y="62">edits/</text><text x="215" y="80">pending/</text>
+<text x="375" y="60" font-size="12">old_value</text><text x="375" y="76" font-size="12">= 現在値?</text>
+<text x="540" y="37">applied/&lt;日付&gt;/</text>
+<text x="540" y="123">conflict/</text>
+</g>
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<line x1="120" y1="65" x2="156" y2="65" marker-end="url(#ah2)"/>
+<line x1="270" y1="65" x2="306" y2="65" marker-end="url(#ah2)"/>
+<path d="M430 58 L466 34" marker-end="url(#ah2)"/>
+<path d="M430 72 L466 112" marker-end="url(#ah2)"/>
+<path d="M375 110 L375 196" marker-end="url(#ah2)"/>
+</g>
+<g font-size="12"><text x="446" y="38">一致</text><text x="446" y="104">不一致</text><text x="383" y="160">反映時に追記</text></g>
+<g font-size="12.5">
+<text x="314" y="224" style="fill:#101418" font-weight="700">validated_career_graphs（JSON）</text>
+<text x="314" y="246" style="fill:#101418">＋ activities[] に manual_edit</text>
+<text x="314" y="268" style="fill:#101418">　 changes に変える前の値</text>
+</g>
+<text x="10" y="150" font-size="12" style="fill:var(--slate)">edit 時刻の古い順に適用。</text>
+<text x="10" y="170" font-size="12" style="fill:var(--slate)">結果は apply_log.jsonl に 1 行ずつ。</text>
+</svg>
+</div>
+<figcaption>差分ファイルは書き換えずにフォルダ間を移動させる。置き場所がそのまま「未反映・反映済み・競合」の状態を表す。</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>移行で推定した部分と、埋められなかった部分</h2>
+<p>2026-12-04 より前の処理は「何を変えたか」を記録していなかったため、残っていた記録から組み立てました。それ以後の処理は正確に記録されます。以前このページで挙げた三つの途切れ（同じ種類の処理の記録の削除、position_type の旧値が RDF に出ない、旧値を退避しない処理）は、この方式でなくなりました。</p>
+<table class="stack">
+<thead><tr><th>何を</th><th>どう扱ったか</th><th>件数</th></tr></thead>
+<tbody>
+<tr><td data-l="何を">enrich・classify の追加</td><td data-l="どう扱ったか">その処理が作る項目の型（generated_fields）に合う、その時点で存在するキーを「追加」とみなした。同じ種類が複数回あるときは最も古い実行に付けた。<code>changes_inferred: true</code></td><td class="n" data-l="件数">145,900</td></tr>
+<tr><td data-l="何を">再抽出・関係の復元</td><td data-l="どう扱ったか">保存されていた旧い関係リスト（snapshots）と、戻した関係の印から「置き換え」を組み立てた。</td><td class="n" data-l="件数">26,053</td></tr>
+<tr><td data-l="何を">消されていた処理</td><td data-l="どう扱ったか">旧方式で消された処理（分類 v1.0 など）を value_history から復元した。<code>restored: true</code></td><td class="n" data-l="件数">2,075</td></tr>
+<tr><td data-l="何を">schema_fix</td><td data-l="どう扱ったか">何を変えたかの手がかりがない。<code>changes_complete: false</code> とし、版を作らない。</td><td class="n" data-l="件数">51,941</td></tr>
+<tr><td data-l="何を">snapshots のない再抽出</td><td data-l="どう扱ったか">同上。</td><td class="n" data-l="件数">2</td></tr>
+</tbody>
+</table>
+<p class="small" style="margin-top:14px">移行前のコーパスは <code>pipeline/provenance/backups/</code> に保存。巻き戻しが整合しないレコードは 0 件。旧方式と新方式で、各言明の最新版の中身（649,082 トリプル）が全地名で一致することを確かめてから本番に入れた。集計は 2026-12-05 時点。</p>
+</div>
+</section>
+
+<script>
+{
+const st=[
+ ["extract","04-21"],["enrich ×4","04-22"],["reextract","05-14"],["schema_fix","05-17",2],
+ ["classify ×2","10-16"],["position v1.0","10-17",1],["position v1.1","11-22"],["restore","11-25"]];
+const ch={0:["作成","creation"],1:["追加","location ほか 2 項目"],3:["changes 不明","版を作らない"],
+ 5:["追加","position_tier ほか"],6:["置き換え","tier: senatorial →"]};
+const vs={0:["_v0","抽出時の値"],1:["_v1","+ location"],5:["_v2","tier_senatorial"],6:["_v3","tier_municipal"]};
+const X=i=>200+i*105;
+document.getElementById('stations').innerHTML=st.map(([n,d,f],i)=>{
+ const x=X(i),warn=f===2,rest=f===1;
+ const c=warn?'var(--coral)':'currentColor';
+ const c2=ch[i];
+ return `<circle cx="${x}" cy="78" r="7" fill="${warn||rest?'var(--bg)':'currentColor'}" stroke="${c}" stroke-width="2" ${rest||warn?'stroke-dasharray="3 2"':''}/>`+
+  `<text x="${x}" y="52" font-size="12.5" text-anchor="middle" font-weight="700" ${warn?'style="fill:var(--coral)"':''}>${n}</text>`+
+  `<text x="${x}" y="108" font-size="11.5" text-anchor="middle" class="mono" style="fill:var(--slate)">${d}</text>`+
+  (rest?`<text x="${x}" y="126" font-size="11" text-anchor="middle" style="fill:var(--slate)">移行時に復元</text>`:'')+
+  (c2?`<text x="${x}" y="200" font-size="12.5" text-anchor="middle" font-weight="700" ${warn?'style="fill:var(--coral)"':''}>${c2[0]}</text>`+
+      `<text x="${x}" y="220" font-size="11.5" text-anchor="middle" style="fill:${warn?'var(--coral)':'var(--slate)'}">${c2[1]}</text>`
+     :`<text x="${x}" y="210" font-size="11.5" text-anchor="middle" style="fill:var(--slate)">—</text>`);
+}).join('');
+const keys=Object.keys(vs).map(Number);
+document.getElementById('versions').innerHTML=keys.map((i,k)=>{
+ const x=X(i),[n,v]=vs[i],last=k===keys.length-1;
+ const box=`<line x1="${x}" y1="232" x2="${x}" y2="300" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"/>`+
+  `<rect x="${x-46}" y="302" width="92" height="56" fill="${last?'var(--yel)':'var(--bg)'}" stroke="${last?'#101418':'currentColor'}"/>`+
+  `<text x="${x}" y="325" font-size="13" text-anchor="middle" font-weight="700" ${last?'style="fill:#101418"':''}>career/2${n}</text>`+
+  `<text x="${x}" y="345" font-size="11.5" text-anchor="middle" ${last?'style="fill:#101418"':'style="fill:var(--slate)"'}>${v}</text>`;
+ const prev=k>0?X(keys[k-1]):null;
+ const arr=prev!==null?`<path d="M${x-22} 358 V398 H${prev+22} V362" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>`+
+  `<text x="${(x+prev)/2}" y="414" font-size="11" text-anchor="middle" style="fill:var(--slate)">wasRevisionOf</text>`:'';
+ return box+arr;
+}).join('')+`<text x="${X(6)+52}" y="335" font-size="12" font-weight="700">最新版</text>`;
+}
+</script>
+</body>
+</html>

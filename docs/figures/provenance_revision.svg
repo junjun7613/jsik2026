@@ -1,0 +1,757 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1861.92pt" height="685.44pt" viewBox="0 0 1861.92 685.44" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-04T23:58:05.187051</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 685.44 
+L 1861.92 685.44 
+L 1861.92 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 46.788692 254.61255 
+L 1822.329568 254.61255 
+Q 1833.126959 254.61255 1833.126959 243.823882 
+L 1833.126959 53.943337 
+Q 1833.126959 43.154669 1822.329568 43.154669 
+L 46.788692 43.154669 
+Q 35.991301 43.154669 35.991301 53.943337 
+L 35.991301 243.823882 
+Q 35.991301 254.61255 46.788692 254.61255 
+L 46.788692 254.61255 
+z
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke-dasharray: 6.5,3.9; stroke-dashoffset: 0; stroke: #3d5a80; stroke-width: 1.3; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 46.788692 475.420609 
+L 1822.329568 475.420609 
+Q 1833.126959 475.420609 1833.126959 464.631941 
+L 1833.126959 355.306779 
+Q 1833.126959 344.518111 1822.329568 344.518111 
+L 46.788692 344.518111 
+Q 35.991301 344.518111 35.991301 355.306779 
+L 35.991301 464.631941 
+Q 35.991301 475.420609 46.788692 475.420609 
+L 46.788692 475.420609 
+z
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke-dasharray: 6.5,3.9; stroke-dashoffset: 0; stroke: #eda100; stroke-width: 1.3; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 398.960837 23.015824 
+Q 1104.245588 23.015824 1808.412304 23.015824 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #5f5f5a; stroke-linecap: round"/>
+    <path d="M 1802.812304 20.215824 
+L 1808.412304 23.015824 
+L 1802.812304 25.815824 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #5f5f5a; stroke: #5f5f5a; stroke-linecap: round"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 38.870606 578.272571 
+L 61.905038 578.272571 
+Q 64.784343 578.272571 64.784343 575.395593 
+L 64.784343 566.764659 
+Q 64.784343 563.887681 61.905038 563.887681 
+L 38.870606 563.887681 
+Q 35.991301 563.887681 35.991301 566.764659 
+L 35.991301 575.395593 
+Q 35.991301 578.272571 38.870606 578.272571 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #e4e8ed; stroke: #3d5a80; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 926.641044 578.272571 
+L 949.675477 578.272571 
+Q 952.554781 578.272571 952.554781 575.395593 
+L 952.554781 566.764659 
+Q 952.554781 563.887681 949.675477 563.887681 
+L 926.641044 563.887681 
+Q 923.76174 563.887681 923.76174 566.764659 
+L 923.76174 575.395593 
+Q 923.76174 578.272571 926.641044 578.272571 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #fcf2db; stroke: #eda100; stroke-width: 1.4; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 395.963935 189.161301 
+Q 334.336514 189.161301 274.050735 189.161301 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 278.850735 191.561301 
+L 274.050735 189.161301 
+L 278.850735 186.761301 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 1287.760878 189.161301 
+Q 1232.974297 189.161301 1179.529356 189.161301 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1184.329356 191.561301 
+L 1179.529356 189.161301 
+L 1184.329356 186.761301 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 1608.083461 189.161301 
+Q 1553.296879 189.161301 1499.851938 189.161301 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1504.651938 191.561301 
+L 1499.851938 189.161301 
+L 1504.651938 186.761301 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 1071.839902 145.035259 
+Q 641.46567 33.389803 212.390094 144.698652 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 217.638952 145.816458 
+L 212.390094 144.698652 
+L 216.433653 141.170249 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 166.932155 365.092459 
+Q 166.932155 299.56558 166.932155 235.380343 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 164.532155 240.180343 
+L 166.932155 235.380343 
+L 169.332155 240.180343 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 498.187095 365.092459 
+Q 498.187095 299.56558 498.187095 235.380343 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 495.787095 240.180343 
+L 498.187095 235.380343 
+L 500.587095 240.180343 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 1072.810717 365.092459 
+Q 1072.810717 299.56558 1072.810717 235.380343 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1070.410717 240.180343 
+L 1072.810717 235.380343 
+L 1075.210717 240.180343 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 1393.133299 365.092459 
+Q 1393.133299 299.56558 1393.133299 235.380343 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1390.733299 240.180343 
+L 1393.133299 235.380343 
+L 1395.533299 240.180343 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 1710.306643 365.092459 
+Q 1710.306643 299.56558 1710.306643 235.380343 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1707.906643 240.180343 
+L 1710.306643 235.380343 
+L 1712.706643 240.180343 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 386.853615 396.303715 
+Q 332.067033 396.303715 278.622093 396.303715 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 283.422093 398.703715 
+L 278.622093 396.303715 
+L 283.422093 393.903715 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 975.941057 396.303715 
+Q 792.73236 396.303715 610.865304 396.303715 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 615.665304 398.703715 
+L 610.865304 396.303715 
+L 615.665304 393.903715 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 1295.814481 396.303715 
+Q 1232.747062 396.303715 1171.021285 396.303715 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1175.821285 398.703715 
+L 1171.021285 396.303715 
+L 1175.821285 393.903715 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 1631.922699 396.303715 
+Q 1561.191026 396.303715 1491.800995 396.303715 
+" clip-path="url(#p8818a50cec)" style="fill: none; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 1496.600995 398.703715 
+L 1491.800995 396.303715 
+L 1496.600995 393.903715 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #55554f; stroke-dasharray: 4.8,3.6; stroke-dashoffset: 0; stroke: #55554f; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 67.191261 233.035215 
+L 266.673049 233.035215 
+Q 271.711831 233.035215 271.711831 228.000504 
+L 271.711831 150.322099 
+Q 271.711831 145.287387 266.673049 145.287387 
+L 67.191261 145.287387 
+Q 62.152479 145.287387 62.152479 150.322099 
+L 62.152479 228.000504 
+Q 62.152479 233.035215 67.191261 233.035215 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #e4e8ed; stroke: #3d5a80; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 402.000342 233.035215 
+L 594.373848 233.035215 
+Q 599.41263 233.035215 599.41263 228.000504 
+L 599.41263 150.322099 
+Q 599.41263 145.287387 594.373848 145.287387 
+L 402.000342 145.287387 
+Q 396.96156 145.287387 396.96156 150.322099 
+L 396.96156 228.000504 
+Q 396.96156 233.035215 402.000342 233.035215 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #e4e8ed; stroke: #3d5a80; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 973.474725 233.035215 
+L 1172.146709 233.035215 
+Q 1177.185491 233.035215 1177.185491 228.000504 
+L 1177.185491 150.322099 
+Q 1177.185491 145.287387 1172.146709 145.287387 
+L 973.474725 145.287387 
+Q 968.435943 145.287387 968.435943 150.322099 
+L 968.435943 228.000504 
+Q 968.435943 233.035215 973.474725 233.035215 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #e4e8ed; stroke: #3d5a80; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 1293.797307 233.035215 
+L 1492.469291 233.035215 
+Q 1497.508073 233.035215 1497.508073 228.000504 
+L 1497.508073 150.322099 
+Q 1497.508073 145.287387 1492.469291 145.287387 
+L 1293.797307 145.287387 
+Q 1288.758525 145.287387 1288.758525 150.322099 
+L 1288.758525 228.000504 
+Q 1288.758525 233.035215 1293.797307 233.035215 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #e4e8ed; stroke: #3d5a80; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 1614.11989 233.035215 
+L 1806.493396 233.035215 
+Q 1811.532178 233.035215 1811.532178 228.000504 
+L 1811.532178 150.322099 
+Q 1811.532178 145.287387 1806.493396 145.287387 
+L 1614.11989 145.287387 
+Q 1609.081108 145.287387 1609.081108 150.322099 
+L 1609.081108 228.000504 
+Q 1609.081108 233.035215 1614.11989 233.035215 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #ffffff; stroke-dasharray: 6,4.5; stroke-dashoffset: 0; stroke: #3d5a80; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="788.479436" y="192.698411" transform="rotate(-0 788.479436 192.698411)">… 7 further acts</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #3d5a80" x="48.94817" y="64.336954" transform="rotate(-0 48.94817 64.336954)">graph/provenance</text>
+   </g>
+   <g id="text_3">
+    <text style="font-style: italic; font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: end; fill: #5f5f5a" x="386.16417" y="26.12848" transform="rotate(-0 386.16417 26.12848)">time</text>
+   </g>
+   <g id="patch_25">
+    <path d="M 62.624864 453.843274 
+L 271.239445 453.843274 
+Q 276.278227 453.843274 276.278227 448.808562 
+L 276.278227 371.130157 
+Q 276.278227 366.095446 271.239445 366.095446 
+L 62.624864 366.095446 
+Q 57.586082 366.095446 57.586082 371.130157 
+L 57.586082 448.808562 
+Q 57.586082 453.843274 62.624864 453.843274 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #fcf2db; stroke: #eda100; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 392.890044 453.843274 
+L 603.484146 453.843274 
+Q 608.522929 453.843274 608.522929 448.808562 
+L 608.522929 371.130157 
+Q 608.522929 366.095446 603.484146 366.095446 
+L 392.890044 366.095446 
+Q 387.851262 366.095446 387.851262 371.130157 
+L 387.851262 448.808562 
+Q 387.851262 453.843274 392.890044 453.843274 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #fcf2db; stroke: #eda100; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 981.97767 453.843274 
+L 1163.643764 453.843274 
+Q 1168.682546 453.843274 1168.682546 448.808562 
+L 1168.682546 371.130157 
+Q 1168.682546 366.095446 1163.643764 366.095446 
+L 981.97767 366.095446 
+Q 976.938888 366.095446 976.938888 371.130157 
+L 976.938888 448.808562 
+Q 976.938888 453.843274 981.97767 453.843274 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #fcf2db; stroke: #eda100; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_28">
+    <path d="M 1301.850361 453.843274 
+L 1484.416237 453.843274 
+Q 1489.45502 453.843274 1489.45502 448.808562 
+L 1489.45502 371.130157 
+Q 1489.45502 366.095446 1484.416237 366.095446 
+L 1301.850361 366.095446 
+Q 1296.811579 366.095446 1296.811579 371.130157 
+L 1296.811579 448.808562 
+Q 1296.811579 453.843274 1301.850361 453.843274 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #fcf2db; stroke: #eda100; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 1637.964127 453.843274 
+L 1782.649159 453.843274 
+Q 1787.687941 453.843274 1787.687941 448.808562 
+L 1787.687941 371.130157 
+Q 1787.687941 366.095446 1782.649159 366.095446 
+L 1637.964127 366.095446 
+Q 1632.925345 366.095446 1632.925345 371.130157 
+L 1632.925345 448.808562 
+Q 1632.925345 453.843274 1637.964127 453.843274 
+z
+" clip-path="url(#p8818a50cec)" style="fill: #ffffff; stroke-dasharray: 6,4.5; stroke-dashoffset: 0; stroke: #eda100; stroke-width: 1.5; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #eda100" x="48.94817" y="497.426122" transform="rotate(-0 48.94817 497.426122)">graph/EDCS-17701284/claude/2026-04-21</text>
+   </g>
+   <g id="text_5">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="35.991301" y="547.386531" transform="rotate(-0 35.991301 547.386531)">Legend</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="73.422255" y="574.398056" transform="rotate(-0 73.422255 574.398056)">Interpretation act (graph/provenance)</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="961.192693" y="574.408837" transform="rotate(-0 961.192693 574.408837)">Career statement version (graph/.../claude)</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="35.991301" y="605.884227" transform="rotate(-0 35.991301 605.884227)">Each act that changes a value of the statement mints a new version with its own URI; earlier versions stay in the graph. Every version carries the full statement; a box lists only what its act added (+) or changed (Δ).</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="35.991301" y="627.444375" transform="rotate(-0 35.991301 627.444375)">hmkia:revises points to the act whose value was replaced; an act that only adds values points to the extraction. Arrows are shown for this inscription.</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="35.991301" y="648.994209" transform="rotate(-0 35.991301 648.994209)">Dashed: a manual correction would continue the same chains (illustrative).</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 11px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="35.991301" y="670.637716" transform="rotate(-0 35.991301 670.637716)">Example: EDCS-17701284, person 2, career entry 0. URIs abbreviated.</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="72.949869" y="166.372621" transform="rotate(-0 72.949869 166.372621)">Extraction</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="72.949869" y="183.690947" transform="rotate(-0 72.949869 183.690947)">hmkia:InterpretationCreationAct</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="72.949869" y="201.202827" transform="rotate(-0 72.949869 201.202827)">agent</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="112.58529" y="201.226187" transform="rotate(-0 112.58529 201.226187)">claude-sonnet-4-5</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="72.949869" y="218.847677" transform="rotate(-0 72.949869 218.847677)">date</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="105.432019" y="218.847677" transform="rotate(-0 105.432019 218.847677)">2026-04-21</text>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="407.75895" y="166.372621" transform="rotate(-0 407.75895 166.372621)">Location enrichment</text>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="407.75895" y="183.604697" transform="rotate(-0 407.75895 183.604697)">hmkia:InterpretationUpdateAct</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="407.75895" y="201.202827" transform="rotate(-0 407.75895 201.202827)">agent</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="447.394371" y="201.226187" transform="rotate(-0 447.394371 201.226187)">claude-sonnet-4-5</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="407.75895" y="218.847677" transform="rotate(-0 407.75895 218.847677)">date</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="440.2411" y="218.847677" transform="rotate(-0 440.2411 218.847677)">2026-04-22</text>
+   </g>
+   <g id="text_24">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="979.233333" y="166.372621" transform="rotate(-0 979.233333 166.372621)">Position classification v1.0</text>
+   </g>
+   <g id="text_25">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="979.233333" y="183.604697" transform="rotate(-0 979.233333 183.604697)">hmkia:InterpretationUpdateAct</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="979.233333" y="201.202827" transform="rotate(-0 979.233333 201.202827)">agent</text>
+   </g>
+   <g id="text_27">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1018.868754" y="201.226187" transform="rotate(-0 1018.868754 201.226187)">rule-based</text>
+   </g>
+   <g id="text_28">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="979.233333" y="218.847677" transform="rotate(-0 979.233333 218.847677)">date</text>
+   </g>
+   <g id="text_29">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1011.715483" y="218.847677" transform="rotate(-0 1011.715483 218.847677)">2026-10-17</text>
+   </g>
+   <g id="text_30">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1299.555916" y="166.372621" transform="rotate(-0 1299.555916 166.372621)">Position classification v1.1</text>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1299.555916" y="183.604697" transform="rotate(-0 1299.555916 183.604697)">hmkia:InterpretationUpdateAct</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1299.555916" y="201.202827" transform="rotate(-0 1299.555916 201.202827)">agent</text>
+   </g>
+   <g id="text_33">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1339.191336" y="201.226187" transform="rotate(-0 1339.191336 201.226187)">rule-based</text>
+   </g>
+   <g id="text_34">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1299.555916" y="218.847677" transform="rotate(-0 1299.555916 218.847677)">date</text>
+   </g>
+   <g id="text_35">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1332.038065" y="218.847677" transform="rotate(-0 1332.038065 218.847677)">2026-11-22</text>
+   </g>
+   <g id="text_36">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1619.878498" y="166.372621" transform="rotate(-0 1619.878498 166.372621)">Manual correction</text>
+   </g>
+   <g id="text_37">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1619.878498" y="183.604697" transform="rotate(-0 1619.878498 183.604697)">hmkia:InterpretationUpdateAct</text>
+   </g>
+   <g id="text_38">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1619.878498" y="201.202827" transform="rotate(-0 1619.878498 201.202827)">agent</text>
+   </g>
+   <g id="text_39">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1659.513919" y="201.226187" transform="rotate(-0 1659.513919 201.226187)">human editor</text>
+   </g>
+   <g id="text_40">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1619.878498" y="218.847677" transform="rotate(-0 1619.878498 218.847677)">date</text>
+   </g>
+   <g id="text_41">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1652.360648" y="218.847677" transform="rotate(-0 1652.360648 218.847677)">(later)</text>
+   </g>
+   <g id="text_42">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="68.383473" y="387.18068" transform="rotate(-0 68.383473 387.18068)">career/2_v0</text>
+   </g>
+   <g id="text_43">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="68.383473" y="404.453185" transform="rotate(-0 68.383473 404.453185)">positionText</text>
+   </g>
+   <g id="text_44">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="146.799521" y="404.412756" transform="rotate(-0 146.799521 404.412756)">"adlectus de[curio]"</text>
+   </g>
+   <g id="text_45">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="68.383473" y="422.045925" transform="rotate(-0 68.383473 422.045925)">positionType</text>
+   </g>
+   <g id="text_46">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="149.90377" y="422.034246" transform="rotate(-0 149.90377 422.034246)">local_administration</text>
+   </g>
+   <g id="text_47">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="398.648652" y="387.18068" transform="rotate(-0 398.648652 387.18068)">career/2_v1</text>
+   </g>
+   <g id="text_48">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="398.648652" y="404.412756" transform="rotate(-0 398.648652 404.412756)">+ location</text>
+   </g>
+   <g id="text_49">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="462.398245" y="404.412756" transform="rotate(-0 462.398245 404.412756)">"c(olonorum) c(oloniae)</text>
+   </g>
+   <g id="text_50">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="462.398245" y="422.034246" transform="rotate(-0 462.398245 422.034246)">C(oncordiae) I(uliae)</text>
+   </g>
+   <g id="text_51">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="462.398245" y="439.719525" transform="rotate(-0 462.398245 439.719525)">[K(arthaginis)]"</text>
+   </g>
+   <g id="text_52">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="987.736278" y="387.18068" transform="rotate(-0 987.736278 387.18068)">career/2_v2</text>
+   </g>
+   <g id="text_53">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="987.736278" y="404.499006" transform="rotate(-0 987.736278 404.499006)">+ positionCanonical</text>
+   </g>
+   <g id="text_54">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1108.667051" y="404.412756" transform="rotate(-0 1108.667051 404.412756)">adlectus</text>
+   </g>
+   <g id="text_55">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="987.736278" y="422.074675" transform="rotate(-0 987.736278 422.074675)">+ positionTier</text>
+   </g>
+   <g id="text_56">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1074.475314" y="422.034246" transform="rotate(-0 1074.475314 422.034246)">tier_senatorial</text>
+   </g>
+   <g id="text_57">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1307.608969" y="387.18068" transform="rotate(-0 1307.608969 387.18068)">career/2_v3</text>
+   </g>
+   <g id="text_58">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1307.608969" y="404.453185" transform="rotate(-0 1307.608969 404.453185)">Δ positionTier</text>
+   </g>
+   <g id="text_59">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1398.217071" y="404.412756" transform="rotate(-0 1398.217071 404.412756)">tier_municipal</text>
+   </g>
+   <g id="text_60">
+    <text style="font-weight: 700; font-size: 12.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1643.722735" y="387.18068" transform="rotate(-0 1643.722735 387.18068)">career/2_v4</text>
+   </g>
+   <g id="text_61">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1643.722735" y="404.412756" transform="rotate(-0 1643.722735 404.412756)">Δ …</text>
+   </g>
+   <g id="text_62">
+    <text style="font-size: 11.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #1f1f1f" x="1677.059678" y="404.412756" transform="rotate(-0 1677.059678 404.412756)">(corrected value)</text>
+   </g>
+   <g id="text_63">
+    <g id="patch_30">
+     <path d="M 298.432438 181.160083 
+L 370.240953 181.160083 
+Q 371.500953 181.160083 371.500953 179.900083 
+L 371.500953 169.652739 
+Q 371.500953 168.392739 370.240953 168.392739 
+L 298.432438 168.392739 
+Q 297.172438 168.392739 297.172438 169.652739 
+L 297.172438 179.900083 
+Q 297.172438 181.160083 298.432438 181.160083 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="334.336696" y="177.747583" transform="rotate(-0 334.336696 177.747583)">hmkia:revises</text>
+   </g>
+   <g id="text_64">
+    <g id="patch_31">
+     <path d="M 1197.06775 181.160083 
+L 1268.876266 181.160083 
+Q 1270.136266 181.160083 1270.136266 179.900083 
+L 1270.136266 169.652739 
+Q 1270.136266 168.392739 1268.876266 168.392739 
+L 1197.06775 168.392739 
+Q 1195.80775 168.392739 1195.80775 169.652739 
+L 1195.80775 179.900083 
+Q 1195.80775 181.160083 1197.06775 181.160083 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="1232.972008" y="177.747583" transform="rotate(-0 1232.972008 177.747583)">hmkia:revises</text>
+   </g>
+   <g id="text_65">
+    <g id="patch_32">
+     <path d="M 1517.390333 181.160083 
+L 1589.198848 181.160083 
+Q 1590.458848 181.160083 1590.458848 179.900083 
+L 1590.458848 169.652739 
+Q 1590.458848 168.392739 1589.198848 168.392739 
+L 1517.390333 168.392739 
+Q 1516.130333 168.392739 1516.130333 169.652739 
+L 1516.130333 179.900083 
+Q 1516.130333 181.160083 1517.390333 181.160083 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="1553.29459" y="177.747583" transform="rotate(-0 1553.29459 177.747583)">hmkia:revises</text>
+   </g>
+   <g id="text_66">
+    <g id="patch_33">
+     <path d="M 605.561959 95.641576 
+L 677.370474 95.641576 
+Q 678.630474 95.641576 678.630474 94.381576 
+L 678.630474 84.134232 
+Q 678.630474 82.874232 677.370474 82.874232 
+L 605.561959 82.874232 
+Q 604.301959 82.874232 604.301959 84.134232 
+L 604.301959 94.381576 
+Q 604.301959 95.641576 605.561959 95.641576 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="641.466217" y="92.229076" transform="rotate(-0 641.466217 92.229076)">hmkia:revises</text>
+   </g>
+   <g id="text_67">
+    <g id="patch_34">
+     <path d="M 174.130415 305.985916 
+L 276.695728 305.985916 
+Q 277.955728 305.985916 277.955728 304.725916 
+L 277.955728 294.404745 
+Q 277.955728 293.144745 276.695728 293.144745 
+L 174.130415 293.144745 
+Q 172.870415 293.144745 172.870415 294.404745 
+L 172.870415 304.725916 
+Q 172.870415 305.985916 174.130415 305.985916 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="174.130415" y="302.520916" transform="rotate(-0 174.130415 302.520916)">hmkia:generatedBy</text>
+   </g>
+   <g id="text_68">
+    <g id="patch_35">
+     <path d="M 505.385355 305.985916 
+L 607.950668 305.985916 
+Q 609.210668 305.985916 609.210668 304.725916 
+L 609.210668 294.404745 
+Q 609.210668 293.144745 607.950668 293.144745 
+L 505.385355 293.144745 
+Q 504.125355 293.144745 504.125355 294.404745 
+L 504.125355 304.725916 
+Q 504.125355 305.985916 505.385355 305.985916 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="505.385355" y="302.520916" transform="rotate(-0 505.385355 302.520916)">hmkia:generatedBy</text>
+   </g>
+   <g id="text_69">
+    <g id="patch_36">
+     <path d="M 1080.008977 305.985916 
+L 1182.574289 305.985916 
+Q 1183.834289 305.985916 1183.834289 304.725916 
+L 1183.834289 294.404745 
+Q 1183.834289 293.144745 1182.574289 293.144745 
+L 1080.008977 293.144745 
+Q 1078.748977 293.144745 1078.748977 294.404745 
+L 1078.748977 304.725916 
+Q 1078.748977 305.985916 1080.008977 305.985916 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1080.008977" y="302.520916" transform="rotate(-0 1080.008977 302.520916)">hmkia:generatedBy</text>
+   </g>
+   <g id="text_70">
+    <g id="patch_37">
+     <path d="M 1400.331559 305.985916 
+L 1502.896872 305.985916 
+Q 1504.156872 305.985916 1504.156872 304.725916 
+L 1504.156872 294.404745 
+Q 1504.156872 293.144745 1502.896872 293.144745 
+L 1400.331559 293.144745 
+Q 1399.071559 293.144745 1399.071559 294.404745 
+L 1399.071559 304.725916 
+Q 1399.071559 305.985916 1400.331559 305.985916 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1400.331559" y="302.520916" transform="rotate(-0 1400.331559 302.520916)">hmkia:generatedBy</text>
+   </g>
+   <g id="text_71">
+    <g id="patch_38">
+     <path d="M 1717.504903 305.985916 
+L 1820.070216 305.985916 
+Q 1821.330216 305.985916 1821.330216 304.725916 
+L 1821.330216 294.404745 
+Q 1821.330216 293.144745 1820.070216 293.144745 
+L 1717.504903 293.144745 
+Q 1716.244903 293.144745 1716.244903 294.404745 
+L 1716.244903 304.725916 
+Q 1716.244903 305.985916 1717.504903 305.985916 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: start; fill: #5f5f5a" x="1717.504903" y="302.520916" transform="rotate(-0 1717.504903 302.520916)">hmkia:generatedBy</text>
+   </g>
+   <g id="text_72">
+    <g id="patch_39">
+     <path d="M 279.275995 388.381247 
+L 384.853495 388.381247 
+Q 386.113495 388.381247 386.113495 387.121247 
+L 386.113495 376.716403 
+Q 386.113495 375.456403 384.853495 375.456403 
+L 279.275995 375.456403 
+Q 278.015995 375.456403 278.015995 376.716403 
+L 278.015995 387.121247 
+Q 278.015995 388.381247 279.275995 388.381247 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="332.064745" y="384.968747" transform="rotate(-0 332.064745 384.968747)">prov:wasRevisionOf</text>
+   </g>
+   <g id="text_73">
+    <g id="patch_40">
+     <path d="M 739.942158 388.381247 
+L 845.519658 388.381247 
+Q 846.779658 388.381247 846.779658 387.121247 
+L 846.779658 376.716403 
+Q 846.779658 375.456403 845.519658 375.456403 
+L 739.942158 375.456403 
+Q 738.682158 375.456403 738.682158 376.716403 
+L 738.682158 387.121247 
+Q 738.682158 388.381247 739.942158 388.381247 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="792.730908" y="384.968747" transform="rotate(-0 792.730908 384.968747)">prov:wasRevisionOf</text>
+   </g>
+   <g id="text_74">
+    <g id="patch_41">
+     <path d="M 1179.958312 388.381247 
+L 1285.535812 388.381247 
+Q 1286.795812 388.381247 1286.795812 387.121247 
+L 1286.795812 376.716403 
+Q 1286.795812 375.456403 1285.535812 375.456403 
+L 1179.958312 375.456403 
+Q 1178.698312 375.456403 1178.698312 376.716403 
+L 1178.698312 387.121247 
+Q 1178.698312 388.381247 1179.958312 388.381247 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="1232.747062" y="384.968747" transform="rotate(-0 1232.747062 384.968747)">prov:wasRevisionOf</text>
+   </g>
+   <g id="text_75">
+    <g id="patch_42">
+     <path d="M 1508.401432 388.381247 
+L 1613.978932 388.381247 
+Q 1615.238932 388.381247 1615.238932 387.121247 
+L 1615.238932 376.716403 
+Q 1615.238932 375.456403 1613.978932 375.456403 
+L 1508.401432 375.456403 
+Q 1507.141432 375.456403 1507.141432 376.716403 
+L 1507.141432 387.121247 
+Q 1507.141432 388.381247 1508.401432 388.381247 
+z
+" style="fill: #ffffff; opacity: 0.95"/>
+    </g>
+    <text style="font-style: italic; font-size: 10.5px; font-family: 'Hiragino Sans'; text-anchor: middle; fill: #5f5f5a" x="1561.190182" y="384.968747" transform="rotate(-0 1561.190182 384.968747)">prov:wasRevisionOf</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p8818a50cec">
+   <rect x="0" y="0" width="1861.92" height="685.44"/>
+  </clipPath>
+ </defs>
+</svg>

@@ -44,6 +44,7 @@ pipeline/validated_career_graphs/
 pipeline/provenance/validated_career_graphs/
 # dedupe_place_copies.py が validated_career_graphs から除いた重複コピー
 pipeline/provenance/excluded_duplicates/
+pipeline/provenance/backups/
 # 本番 Fuseki を入れ替える前の内容（戻し用。2026-11-22 に投入した all.trig の分割）
 pipeline/provenance/prod_rollback_*/
 pipeline/provenance/rdf_output_himiko/

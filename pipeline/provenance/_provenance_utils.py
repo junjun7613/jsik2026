@@ -9,12 +9,14 @@ PROV-O mapping:
   script       → prov:wasAssociatedWith / epig:script
   model_id     → prov:wasAssociatedWith <agent/{model_id}>
   date         → prov:generatedAtTime
-  generated_fields → basis for RDF-star annotations per triple
-  value_history    → superseded values, emitted as a history graph
+  generated_fields → the field types the activity may write
+  changes          → paths it changed and their previous values (change_log.py)
 """
 
 from datetime import datetime, timezone
 from pathlib import Path
+
+import change_log
 
 
 # ── Model ID constants ────────────────────────────────────────────────────────
@@ -68,7 +70,7 @@ ENRICH_GROUPS = [
     (
         'vital_events',
         lambda r: any('life_events' in p for p in r.get('persons', [])),
-        ['persons[].life_events'],
+        ['persons[].life_events', 'persons[].vital_events_reasoning'],
     ),
     (
         'cost',
@@ -209,116 +211,36 @@ def make_schema_fix_activity(timestamp: str) -> dict:
 
 
 # ── Record-level provenance attachment ───────────────────────────────────────
+#
+# activity は追記のみで、消したり置き換えたりしない。各 activity には、その処理が
+# 変えた箇所と変える前の値（changes）を付ける。記録と復元は change_log.py、
+# 仕様は docs/CHANGE_LOG_SPEC.md。
 
 def attach_extract_provenance(record: dict, model_type: str, timestamp: str) -> dict:
     """
-    Attach (or initialise) _provenance with an extract activity.
-    Returns the record with _provenance set.
+    抽出（作成）の activity を付ける。
+
+    activity をまだ持たないレコードだけが対象: 既存の career_graphs からの写しなど、
+    すでに記録のあるレコードには付けない（作成の記録は一つ）。
     """
-    activity = make_extract_activity(model_type, timestamp)
-    record.setdefault('_provenance', {'activities': []})
-    # Replace any existing extract activity for idempotency
-    acts = record['_provenance']['activities']
-    acts = [a for a in acts if a.get('type') != 'extract']
-    acts.insert(0, activity)
-    record['_provenance']['activities'] = acts
+    if (record.get('_provenance') or {}).get('activities'):
+        return record
+    change_log.commit(record, None, make_extract_activity(model_type, timestamp))
     return record
 
 
-def attach_enrich_provenance(record: dict, group_key: str, field_labels: list,
-                             model_id: str, timestamp: str) -> dict:
-    """
-    Append (or replace) one enrich activity in _provenance.
-    Called immediately after each enrich group writes its fields.
-    """
-    activity = make_enrich_activity(group_key, field_labels, model_id, timestamp)
-    record.setdefault('_provenance', {'activities': []})
-    acts = record['_provenance']['activities']
-    activity_type = f'enrich_{group_key}'
-    acts = [a for a in acts if a.get('type') != activity_type]
-    acts.append(activity)
-    record['_provenance']['activities'] = acts
-    return record
+def enrich_activities(applied_groups: dict, model_id: str) -> list:
+    """{group_key: timestamp} から enrich の activity を作る（commit_grouped に渡す）。"""
+    out = []
+    for group_key, labels in ((g, fl) for g, _, fl in ENRICH_GROUPS):
+        if group_key in applied_groups:
+            out.append(make_enrich_activity(group_key, labels, model_id,
+                                            applied_groups[group_key]))
+    return out
 
 
-def attach_schema_fix_provenance(record: dict, timestamp: str) -> dict:
-    """Append schema_fix activity to _provenance."""
-    activity = make_schema_fix_activity(timestamp)
-    record.setdefault('_provenance', {'activities': []})
-    acts = record['_provenance']['activities']
-    acts = [a for a in acts if a.get('type') != 'schema_fix']
-    acts.append(activity)
-    record['_provenance']['activities'] = acts
-    return record
-
-
-# ── Value history ─────────────────────────────────────────────────────────────
-
-def _field_owner_activity(record: dict, field_label: str) -> dict:
-    """
-    Return the activity that last claimed field_label, or None.
-
-    Mirrors create_rdf_himiko._act_uri_for_field(): the first activity listing
-    the field in generated_fields owns it. Used to attribute a superseded value
-    to whichever act produced it, not to whichever act replaced it.
-    """
-    for act in record.get('_provenance', {}).get('activities', []):
-        if field_label in act.get('generated_fields', []):
-            return act
-    return None
-
-
-def record_superseded_value(record: dict, path: str, field_label: str,
-                            old_value, superseded_by: dict,
-                            superseded_at: str) -> bool:
-    """
-    Preserve a value that is about to be overwritten.
-
-    The career graph JSON has no notion of versions: extract, each enrichment
-    pass and the editor all assign to the same key, so the prior value is lost
-    the moment it is replaced. Statements survive this because they are emitted
-    as _vN chains, but EntityReference attributes (person/community fields) are
-    emitted once per inscription and would simply change. Re-ingesting then
-    rewrites the same named graph, erasing the earlier value from the store too.
-
-    Appending to _provenance.value_history keeps the old value in the working
-    format, which lets create_rdf_himiko.py emit it into an append-only history
-    graph. Only EntityReference-level fields need this; statement fields are
-    already versioned.
-
-    path identifies the JSON location (persons[1].cognomen) so the entry can be
-    traced back; field_label is the generated_fields form (persons[].cognomen)
-    used to find the activity that produced the value.
-
-    Returns True if an entry was added.
-    """
-    if old_value is None or old_value == '' or old_value == []:
-        return False
-
-    producer = _field_owner_activity(record, field_label)
-    entry = {
-        'path':          path,
-        'field':         field_label,
-        'value':         old_value,
-        'generated_by':  (producer or {}).get('activity_id'),
-        'generated_at':  (producer or {}).get('timestamp'),
-        'superseded_at': superseded_at,
-        'superseded_by': (superseded_by or {}).get('activity_id'),
-    }
-
-    prov = record.setdefault('_provenance', {'activities': []})
-    history = prov.setdefault('value_history', [])
-
-    # Re-running an export must not duplicate entries: the same value
-    # superseded by the same act at the same path is already recorded.
-    for existing in history:
-        if (existing.get('path') == entry['path']
-                and existing.get('value') == entry['value']
-                and existing.get('superseded_by') == entry['superseded_by']):
-            return False
-
-    history.append(entry)
-    return True
+def schema_fix_activity(timestamp: str) -> dict:
+    return make_schema_fix_activity(timestamp)
 
 
 # ── Value fingerprints (assessment status) ────────────────────────────────────

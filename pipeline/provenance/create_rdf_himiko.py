@@ -25,8 +25,11 @@ import json
 import argparse
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 
@@ -207,11 +210,9 @@ def _collect_activities(data: list) -> dict:
     return result
 
 
-_CREATION_TYPES = {'extract', 'reextract_relationships'}
-
-
 def _is_creation_act(act: dict) -> bool:
-    return act.get('type', '') in _CREATION_TYPES
+    """作成（抽出）の行為。再抽出などは前の値を置き換える更新行為として扱う。"""
+    return bool(act.get('creation')) or act.get('type') == 'extract'
 
 
 def _extract_act(activities: dict) -> tuple[str, str]:
@@ -224,39 +225,120 @@ def _extract_act(activities: dict) -> tuple[str, str]:
     return '', ''
 
 
-def _ordered_acts(activities: list) -> list[dict]:
-    """Return activities sorted by timestamp (creation acts first, then update acts)."""
-    def _ts(a):
-        return a.get('timestamp') or a.get('date') or ''
-    creation = sorted([a for a in activities if _is_creation_act(a)], key=_ts)
-    updates  = sorted([a for a in activities if not _is_creation_act(a)], key=_ts)
-    return creation + updates
+# ── Change log → versions (docs/CHANGE_LOG_SPEC.md §5) ────────────────────────
+#
+# 各 activity の changes（変えた箇所と変える前の値）から、各 activity の直後の
+# 状態を復元し（change_log.reconstruct）、言明の版・値の作り手・旧値をそこから作る。
+# 処理の種類ごとの固定規則（v0=抽出, v1=所在地補完 …）は使わない。
+
+_WARN: Counter = Counter()
 
 
-def _act_uri_for_type(activities: list, act_type: str) -> str | None:
-    """Return the URI of the first activity matching act_type in a record's activity list."""
-    for act in activities:
-        if act.get('type') == act_type:
-            aid = act.get('activity_id', '')
-            if aid:
-                return _activity_uri(aid)
-    return None
+class RecordHistory:
+    """1 レコードの activity の並びと、各 activity の直後の状態。"""
+
+    def __init__(self, record: dict):
+        self.record = record
+        self.t = change_log.reconstruct(record)
+        self.acts = self.t.acts
+        self.broken = self.t.broken_at is not None
+        if self.broken:
+            _WARN['記録の外で値が変わった碑文（旧版を出さない）'] += 1
+        self.creation = next((i for i, a in enumerate(self.acts) if _is_creation_act(a)),
+                             0 if self.acts else None)
+
+    def act_uri(self, i):
+        if i is None or not self.acts:
+            return None
+        return _activity_uri(self.acts[i]['activity_id'])
+
+    def versions(self, locate, scope: list) -> list:
+        """[(activity の位置, その時点の要素)]: 版の候補を古い順に返す。
+
+        locate(state) はその時点の要素（なければ None）を返す。最初に要素が現れた
+        activity と、その後 scope に触れた activity が候補になる。中身が前の版と
+        同じ候補は、出力時に捨てる。
+        """
+        current = locate(self.record)
+        if not self.acts or self.broken:
+            return [(self.creation, current)]
+        out = []
+        for i, act in enumerate(self.acts):
+            if not self.t.known(i):
+                continue
+            el = locate(self.t.state_after(i))
+            if el is None:
+                continue
+            if not out:
+                out.append((i, el))
+                continue
+            ch = act.get('changes')
+            if ch and any(change_log.touches(c, sp)
+                          for c in change_log.changed_paths(ch) for sp in scope):
+                out.append((i, el))
+        return out or [(self.creation, current)]
 
 
-def _act_uri_for_field(activities: list, field_path: str) -> str | None:
-    """Return activity URI for the activity that generated a specific field."""
-    for act in activities:
-        if field_path in act.get('generated_fields', []):
-            aid = act.get('activity_id', '')
-            if aid:
-                return _activity_uri(aid)
-    return None
+def _emit_versions(lines: list, hist: RecordHistory, cands: list, uri_of, body_of) -> str:
+    """版を出力し、最新版の URI を返す。
+
+    body_of(element, uri) -> (述語の行, 別ノードの行)。中身が前の版と同じ候補は版にしない。
+    """
+    prev_cmp, prev_uri, v = None, None, 0
+    extra_all: list = []
+    for i, el in cands:
+        cmp_body, _ = body_of(el, '<cmp>')
+        if prev_cmp is not None and cmp_body == prev_cmp:
+            continue
+        uri = uri_of(v)
+        body, extra = body_of(el, uri)
+        lines.append(f'  {uri}')
+        lines.extend(body)
+        act = hist.act_uri(i)
+        if act:
+            lines.append(f'    hmkia:generatedBy {act} ;')
+        if prev_uri:
+            lines.append(f'    prov:wasRevisionOf {prev_uri} ;')
+        _close(lines)
+        lines.append('')
+        extra_all += extra
+        prev_cmp, prev_uri, v = cmp_body, uri, v + 1
+    lines.extend(extra_all)
+    return prev_uri
+
+
+def compute_revises(data: list) -> dict:
+    """{activity_id: {置き換えた値を作った activity_id}}（hmkia:revises）。
+
+    値を置き換えた・消した行為は、その値を作った行為を指す。値を足しただけの
+    行為は作成行為を指す。changes の分からない行為（移行で埋められなかったもの）は
+    何も指さない。
+    """
+    out: dict = defaultdict(set)
+    for record in data:
+        acts = change_log.ordered_activities(record)
+        t = change_log.Timeline(acts, [None] * len(acts))
+        creation = next((a['activity_id'] for a in acts if _is_creation_act(a)), None)
+        for i, act in enumerate(acts):
+            ch = act.get('changes')
+            if _is_creation_act(act) or not ch or change_log.is_empty(ch):
+                continue
+            targets = set()
+            for c in list(ch.get('replace') or {}) + list(ch.get('remove') or {}):
+                j = t.last_toucher(c, i)
+                if j is not None:
+                    targets.add(acts[j]['activity_id'])
+            if not targets and ch.get('add') and creation:
+                targets.add(creation)
+            out[act['activity_id']] |= targets
+    return out
 
 
 # ── Provenance graph ──────────────────────────────────────────────────────────
 
 def build_provenance_graph(all_activities: dict,
-                           researchers: 'list[dict]' = None) -> list[str]:
+                           researchers: 'list[dict]' = None,
+                           revises: 'dict | None' = None) -> list[str]:
     """Build the shared <graph/provenance> TriG block as a list of lines.
 
     researchers: list of dicts with keys:
@@ -267,15 +349,7 @@ def build_provenance_graph(all_activities: dict,
     researchers = researchers or []
     lines = [f'<{GRAPH_NS}provenance> {{', '']
 
-    # Determine the creation act to use as revises target for the first update act.
-    # For each update act, revises the most recent preceding act by timestamp.
-    acts_sorted = sorted(all_activities.values(),
-                         key=lambda a: a.get('timestamp') or a.get('date') or '')
-    # Build preceding-act map: act_id -> act_id of the act immediately before it
-    _preceding: dict[str, str] = {}
-    for idx, act in enumerate(acts_sorted):
-        if idx > 0:
-            _preceding[act['activity_id']] = acts_sorted[idx - 1]['activity_id']
+    revises = revises or {}
 
     for act_id, act in sorted(all_activities.items()):
         act_uri = _activity_uri(act_id)
@@ -328,10 +402,13 @@ def build_provenance_graph(all_activities: dict,
                 lines.append(f'    hmkia:hasDate "{ts}"^^<{XSD_NS}date> ;')
                 lines.append(f'    prov:generatedAtTime "{ts}"^^<{XSD_NS}date> ;')
 
-        # UpdateAct: link to the act it revises
-        if not _is_creation_act(act) and act_id in _preceding:
-            prev_uri = _activity_uri(_preceding[act_id])
-            lines.append(f'    hmkia:revises {prev_uri} ;')
+        # UpdateAct: 値を置き換えた相手の行為（compute_revises）
+        if not _is_creation_act(act):
+            for prev_id in sorted(revises.get(act_id, ())):
+                lines.append(f'    hmkia:revises {_activity_uri(prev_id)} ;')
+        if act.get('restored'):
+            lines.append('    rdfs:comment "activity record restored from value_history '
+                         'during the change-log migration" ;')
 
         _close(lines)
         lines.append('')
@@ -695,21 +772,51 @@ def _build_entity_refs(record: dict) -> list[str]:
     return lines
 
 
-def _career_update_act_uri(activities: list) -> str | None:
-    """Return the URI of the activity that added career location fields."""
-    act = _act_uri_for_field(activities, 'career_path[].location')
-    if act is None:
-        act = _act_uri_for_type(activities, 'enrich_career_location')
-    return act
+def _career_body(cp: dict, p_uri: str) -> list[str]:
+    """CareerStatement の述語の行（主語の行と generatedBy / wasRevisionOf を除く）。"""
+    out = ['    a epig:CareerStatement ;',
+           f'    hmki:references {p_uri} ;',
+           f'    epig:subject {p_uri} ;']
+    if cp.get('position'):
+        out.append(f'    epig:positionText {_lit(cp["position"])} ;')
+    if cp.get('position_normalized'):
+        out.append(f'    epig:positionNormalized {_lit(cp["position_normalized"])} ;')
+    if cp.get('position_abstract'):
+        out.append(f'    epig:positionAbstract {_lit(cp["position_abstract"])} ;')
+    if cp.get('position_type'):
+        out.append(f'    epig:positionType {_position_type_uri(cp["position_type"])} ;')
+    # 官職の統制語彙（classify_position.py）。全659種のうち主要な
+    # 52種のみを定義しているため、対応がない役職には付与しない。
+    if cp.get('position_canonical'):
+        out.append(f'    epig:positionCanonical <{EPIGP_NS}{cp["position_canonical"]}> ;')
+    if cp.get('position_tier'):
+        out.append(f'    epig:positionTier <{EPIGP_NS}tier_{cp["position_tier"]}> ;')
+    if cp.get('position_canonical_source'):
+        out.append(f'    epig:positionCanonicalSource {_lit(cp["position_canonical_source"])} ;')
+    if cp.get('victory_title'):
+        out.append(f'    epig:victoryTitle {_lit(cp["victory_title"])} ;')
+    if cp.get('position_description'):
+        out.append(f'    epig:positionDescription {_lit(cp["position_description"])} ;')
+    if cp.get('order') is not None:
+        out.append(f'    epig:order {_int_lit(cp["order"])} ;')
+    if cp.get('location') is not None:
+        out.append(f'    epig:location {_lit(cp["location"])} ;')
+        if cp.get('location_normalized'):
+            out.append(f'    epig:locationNormalized {_lit(cp["location_normalized"])} ;')
+        if cp.get('location_evidence'):
+            out.append(f'    epig:locationEvidence {_lit(cp["location_evidence"])} ;')
+    return out
 
 
-def _build_career_statements(record: dict, extract_act_uri: str | None,
-                              activities: list) -> tuple[list[str], list[str]]:
+def _build_career_statements(record: dict, hist: RecordHistory) -> tuple[list[str], list[str]]:
     """
     Emit versioned epig:CareerStatement nodes.
 
-    v0: extract-only fields.
-    v1: adds location fields (enrich_career_location), linked via prov:wasRevisionOf → v0.
+    版は変更記録から作る: 経歴が最初に現れた行為の直後の状態が _v0、その後その経歴
+    （persons[p].career_path[c]）の値を変えた行為ごとに _v1, _v2 …。各版はその行為の
+    直後の値を持ち、prov:wasRevisionOf で前の版を、hmkia:generatedBy でその行為を指す。
+    Adjacent positions in each person's career are linked latest-to-latest with
+    epig:careerMentionedBefore, in epig:order order.
     Returns (lines, latest_uris) where latest_uris[i] is the most recent version URI
     for statement slot i — used by build_source_graph for hmkp:mentions.
     """
@@ -717,8 +824,6 @@ def _build_career_statements(record: dict, extract_act_uri: str | None,
     lines: list[str] = []
     latest_uris: list[str] = []
     i = 0
-
-    location_act_uri = _career_update_act_uri(activities)
 
     for pi, person in enumerate(record.get('persons', [])):
         if person.get('person_name', '') in ('Parse Error', 'Error', 'No Text'):
@@ -736,87 +841,34 @@ def _build_career_statements(record: dict, extract_act_uri: str | None,
             career_sorted = [{'position': p, 'order': idx}
                              for idx, p in enumerate(career_path)]
 
+        person_latest: list[str] = []
         for cp in career_sorted:
-            has_location = cp.get('location') is not None
+            j = _index_of(career_path, cp)
+            j = j if j >= 0 else cp.get('order', 0)
+            path = f'persons[{pi}].career_path[{j}]'
 
-            # ── v0: extract-generated fields ──────────────────────────────────
-            v0_uri = _mk_career(edcs_id, i, 0)
-            lines.append(f'  {v0_uri}')
-            lines.append(f'    a epig:CareerStatement ;')
-            lines.append(f'    hmki:references {p_uri} ;')
-            lines.append(f'    epig:subject {p_uri} ;')
-            if cp.get('position'):
-                lines.append(f'    epig:positionText {_lit(cp["position"])} ;')
-            if cp.get('position_normalized'):
-                lines.append(f'    epig:positionNormalized {_lit(cp["position_normalized"])} ;')
-            if cp.get('position_abstract'):
-                lines.append(f'    epig:positionAbstract {_lit(cp["position_abstract"])} ;')
-            if cp.get('position_type'):
-                lines.append(f'    epig:positionType {_position_type_uri(cp["position_type"])} ;')
-            # 官職の統制語彙（classify_position.py）。全659種のうち主要な
-            # 52種のみを定義しているため、対応がない役職には付与しない。
-            if cp.get('position_canonical'):
-                lines.append(f'    epig:positionCanonical <{EPIGP_NS}{cp["position_canonical"]}> ;')
-            if cp.get('position_tier'):
-                lines.append(f'    epig:positionTier <{EPIGP_NS}tier_{cp["position_tier"]}> ;')
-            if cp.get('position_canonical_source'):
-                lines.append(f'    epig:positionCanonicalSource {_lit(cp["position_canonical_source"])} ;')
-            if cp.get('victory_title'):
-                lines.append(f'    epig:victoryTitle {_lit(cp["victory_title"])} ;')
-            if cp.get('position_description'):
-                lines.append(f'    epig:positionDescription {_lit(cp["position_description"])} ;')
-            order = cp.get('order')
-            if order is not None:
-                lines.append(f'    epig:order {_int_lit(order)} ;')
-            if extract_act_uri:
-                lines.append(f'    hmkia:generatedBy {extract_act_uri} ;')
-            _close(lines)
-            lines.append('')
+            def locate(state, path=path, j=j):
+                el = change_log.get_at(state, path, None)
+                if el is None or isinstance(el, dict):
+                    return el
+                return {'position': el, 'order': j}
 
-            latest = v0_uri
-
-            # ── v1: adds location fields (only if enrich was applied) ─────────
-            if has_location and location_act_uri:
-                v1_uri = _mk_career(edcs_id, i, 1)
-                lines.append(f'  {v1_uri}')
-                lines.append(f'    a epig:CareerStatement ;')
-                lines.append(f'    hmki:references {p_uri} ;')
-                lines.append(f'    epig:subject {p_uri} ;')
-                if cp.get('position'):
-                    lines.append(f'    epig:positionText {_lit(cp["position"])} ;')
-                if cp.get('position_normalized'):
-                    lines.append(f'    epig:positionNormalized {_lit(cp["position_normalized"])} ;')
-                if cp.get('position_abstract'):
-                    lines.append(f'    epig:positionAbstract {_lit(cp["position_abstract"])} ;')
-                if cp.get('position_type'):
-                    lines.append(f'    epig:positionType {_position_type_uri(cp["position_type"])} ;')
-                if cp.get('position_canonical'):
-                    lines.append(f'    epig:positionCanonical <{EPIGP_NS}{cp["position_canonical"]}> ;')
-                if cp.get('position_tier'):
-                    lines.append(f'    epig:positionTier <{EPIGP_NS}tier_{cp["position_tier"]}> ;')
-                if cp.get('position_canonical_source'):
-                    lines.append(f'    epig:positionCanonicalSource {_lit(cp["position_canonical_source"])} ;')
-                if cp.get('victory_title'):
-                    lines.append(f'    epig:victoryTitle {_lit(cp["victory_title"])} ;')
-                if cp.get('position_description'):
-                    lines.append(f'    epig:positionDescription {_lit(cp["position_description"])} ;')
-                if order is not None:
-                    lines.append(f'    epig:order {_int_lit(order)} ;')
-                lines.append(f'    epig:location {_lit(cp["location"])} ;')
-                if cp.get('location_normalized'):
-                    lines.append(f'    epig:locationNormalized {_lit(cp["location_normalized"])} ;')
-                if cp.get('location_evidence'):
-                    lines.append(f'    epig:locationEvidence {_lit(cp["location_evidence"])} ;')
-                lines.append(f'    hmkia:generatedBy {location_act_uri} ;')
-                lines.append(f'    prov:wasRevisionOf {v0_uri} ;')
-                _close(lines)
-                lines.append('')
-                latest = v1_uri
+            latest = _emit_versions(
+                lines, hist, hist.versions(locate, [path]),
+                lambda v, i=i: _mk_career(edcs_id, i, v),
+                lambda el, uri, p_uri=p_uri: (_career_body(el, p_uri), []))
 
             latest_uris.append(latest)
-            j = _index_of(career_path, cp)
-            _STMT_PATHS[latest] = [f'persons[{pi}].career_path[{j if j >= 0 else cp.get("order", 0)}]']
+            person_latest.append(latest)
+            _STMT_PATHS[latest] = [path]
             i += 1
+
+        # 言及順: 同一人物の経歴で隣り合う役職を最新版どうしで結ぶ。
+        # hmkp:mentions と同じく最新版のみを対象とし、旧版の順序は epig:order で辿る。
+        for prev_uri, next_uri in zip(person_latest, person_latest[1:]):
+            lines.append(f'  {prev_uri} epig:careerMentionedBefore {next_uri} .')
+        if len(person_latest) > 1:
+            lines.append('')
 
     return lines, latest_uris
 
@@ -886,126 +938,124 @@ def _infer_recurrence(benef: dict) -> str | None:
     return None
 
 
-def _build_benefaction_statements(record: dict, extract_act_uri: str | None,
-                                  activities: list) -> tuple[list[str], int]:
+def _benef_body(edcs_id: str, benef: dict, mk_uri: str, agent_uris: list,
+                recip_p_ids: list, recip_c_ids: list) -> tuple[list[str], list[str]]:
+    """BenefactionStatement の述語の行と、対象物ごとのノードの行。"""
+    out: list[str] = ['    a epig:BenefactionStatement ;']
+    obj_lines: list[str] = []
+    for a_uri in agent_uris:
+        out.append(f'    hmki:references {a_uri} ;')
+        out.append(f'    epig:agent {a_uri} ;')
+    for rp_id in recip_p_ids:
+        r_uri = _eref_person(edcs_id, rp_id)
+        out.append(f'    hmki:references {r_uri} ;')
+        out.append(f'    epig:recipient {r_uri} ;')
+    for rc_id in recip_c_ids:
+        r_uri = _eref_community(edcs_id, rc_id)
+        out.append(f'    hmki:references {r_uri} ;')
+        out.append(f'    epig:recipient {r_uri} ;')
+    if benef.get('benefaction_type'):
+        out.append(f'    epig:benefactionType {_lit(benef["benefaction_type"])} ;')
+    if benef.get('benefaction_text'):
+        out.append(f'    epig:benefactionText {_lit(benef["benefaction_text"])} ;')
+    if benef.get('object'):
+        out.append(f'    epig:objectText {_lit(benef["object"])} ;')
+    if benef.get('object_type'):
+        out.append(f'    epig:objectType {_lit(benef["object_type"])} ;')
+    # Object categories (classify_object_category.py).  The controlled
+    # vocabulary lives on benefactions[].objects[], not on the scalar
+    # object_type above: objects[] is the post-enrichment split and is what
+    # the classifier actually ran over.
+    #
+    # Only emit the category onto the statement itself when the benefaction
+    # names a single object.  501 benefactions list several objects and 135
+    # of those span more than one category; flattening them here would pair
+    # every category with every subtype and silently corrupt the data.  Such
+    # benefactions get their categories on per-object nodes instead, so that
+    # each category keeps its own subtype and source.
+    objs = benef.get('objects') or []
+    classified = [o for o in objs if o.get('object_category')]
+    if len(classified) == 1:
+        obj = classified[0]
+        out.append(f'    epig:objectCategory <{EPIGO_NS}{obj["object_category"]}> ;')
+        if obj.get('object_subtype'):
+            out.append(f'    epig:objectSubtype <{EPIGO_NS}{obj["object_subtype"]}> ;')
+        if obj.get('object_category_source'):
+            out.append(f'    epig:objectCategorySource {_lit(obj["object_category_source"])} ;')
+    elif len(classified) > 1:
+        for n, obj in enumerate(classified):
+            o_uri = f'{mk_uri[:-1]}/object/{n}>'
+            out.append(f'    epig:hasObjectStatement {o_uri} ;')
+            obj_lines.append(f'  {o_uri}')
+            obj_lines.append(f'    a epig:BenefactionObjectStatement ;')
+            if obj.get('object'):
+                obj_lines.append(f'    epig:objectText {_lit(obj["object"])} ;')
+            if obj.get('object_type'):
+                obj_lines.append(f'    epig:objectType {_lit(obj["object_type"])} ;')
+            obj_lines.append(
+                f'    epig:objectCategory <{EPIGO_NS}{obj["object_category"]}> ;')
+            if obj.get('object_subtype'):
+                obj_lines.append(
+                    f'    epig:objectSubtype <{EPIGO_NS}{obj["object_subtype"]}> ;')
+            if obj.get('object_category_source'):
+                obj_lines.append(
+                    f'    epig:objectCategorySource '
+                    f'{_lit(obj["object_category_source"])} ;')
+            obj_lines[-1] = obj_lines[-1][:-1].rstrip() + ' .'
+            obj_lines.append('')
+    if benef.get('cost'):
+        out.append(f'    epig:costOriginalText {_lit(benef["cost"])} ;')
+    if benef.get('cost_numeric') is not None:
+        try:
+            out.append(f'    epig:costNumeric {_int_lit(benef["cost_numeric"])} ;')
+        except (ValueError, TypeError):
+            out.append(f'    epig:costNumeric {_lit(str(benef["cost_numeric"]))} ;')
+        if benef.get('cost_unit'):
+            out.append(f'    epig:costUnit {_lit(benef["cost_unit"])} ;')
+    if benef.get('cost_conversion_reasoning'):
+        out.append(f'    epig:costConversionReasoning {_lit(benef["cost_conversion_reasoning"])} ;')
+
+    # Funding provenance (ex sua pecunia / ex testamento / pecunia publica …).
+    # Only emitted when the inscription text actually supports it: an
+    # unmatched benefaction gets no fundingType rather than epigf:unknown,
+    # and recurrence is omitted unless a formula attests it.
+    funding_keys = _infer_funding_types(benef)
+    for key in funding_keys:
+        out.append(f'    epig:fundingType <{EPIGF_NS}{key}> ;')
+    # Evidence is only evidence of something: without a matched fundingType the
+    # cost/notes text is a description of the gift, not of where the money came
+    # from, so it would misrepresent the ontology's intent to record it here.
+    if funding_keys:
+        funding_evidence = ' | '.join(
+            p for p in (benef.get('cost', ''), benef.get('notes', '')) if p
+        )
+        if funding_evidence:
+            out.append(f'    epig:fundingEvidence {_lit(funding_evidence)} ;')
+    recurrence = _infer_recurrence(benef)
+    if recurrence:
+        out.append(f'    epig:recurrence {_lit(recurrence)} ;')
+    return out, obj_lines
+
+
+def _build_benefaction_statements(record: dict, hist: RecordHistory) -> tuple[list[str], list[str]]:
     """
     Emit versioned epig:BenefactionStatement nodes.
 
-    v0: extract-only fields (structural + cost original text).
-    v1: adds cost_numeric/unit (enrich_cost), if present.
-    v2: adds object split fields (enrich_benef_objects), if present.
-    v3: adds recipient fields (enrich_benef_recipients), if present.
-    Each version links to previous via prov:wasRevisionOf.
+    版は変更記録から作る（_build_career_statements と同じ）。費用の数値化・対象物の
+    分割・受益者の特定・対象物の分類など、恵与の値を変えた行為ごとに版ができる。
     Returns (lines, latest_uris) where latest_uris[i] is the most recent version URI
     for statement slot i — used by build_source_graph for hmkp:mentions.
     """
     edcs_id = record.get('edcs_id', 'Unknown')
     lines: list[str] = []
-    # Per-object nodes for benefactions naming objects in more than one
-    # category; collected separately and appended after the statements so the
-    # statement block stays contiguous.
-    obj_lines: list[str] = []
     latest_uris: list[str] = []
     i = 0
 
-    cost_act_uri  = _act_uri_for_field(activities, 'benefactions[].cost_numeric') \
-                    or _act_uri_for_type(activities, 'enrich_cost')
-    obj_act_uri   = _act_uri_for_field(activities, 'benefactions[].objects') \
-                    or _act_uri_for_type(activities, 'enrich_benef_objects')
-    recip_act_uri = _act_uri_for_field(activities, 'benefactions[].recipient_communities') \
-                    or _act_uri_for_type(activities, 'enrich_benef_recipients')
-
-    def _emit_benef_base(benef: dict, mk_uri: str,
-                         agent_uri: 'str | list | None',
-                         agent_is_community: bool,
-                         recip_p_ids: list, recip_c_ids: list) -> None:
-        lines.append(f'  {mk_uri}')
-        lines.append(f'    a epig:BenefactionStatement ;')
-        agent_uris_inner = agent_uri if isinstance(agent_uri, list) else ([agent_uri] if agent_uri else [])
-        for a_uri in agent_uris_inner:
-            lines.append(f'    hmki:references {a_uri} ;')
-            lines.append(f'    epig:agent {a_uri} ;')
-        for rp_id in recip_p_ids:
-            r_uri = _eref_person(edcs_id, rp_id)
-            lines.append(f'    hmki:references {r_uri} ;')
-            lines.append(f'    epig:recipient {r_uri} ;')
-        for rc_id in recip_c_ids:
-            r_uri = _eref_community(edcs_id, rc_id)
-            lines.append(f'    hmki:references {r_uri} ;')
-            lines.append(f'    epig:recipient {r_uri} ;')
-        if benef.get('benefaction_type'):
-            lines.append(f'    epig:benefactionType {_lit(benef["benefaction_type"])} ;')
-        if benef.get('benefaction_text'):
-            lines.append(f'    epig:benefactionText {_lit(benef["benefaction_text"])} ;')
-        if benef.get('object'):
-            lines.append(f'    epig:objectText {_lit(benef["object"])} ;')
-        if benef.get('object_type'):
-            lines.append(f'    epig:objectType {_lit(benef["object_type"])} ;')
-        # Object categories (classify_object_category.py).  The controlled
-        # vocabulary lives on benefactions[].objects[], not on the scalar
-        # object_type above: objects[] is the post-enrichment split and is what
-        # the classifier actually ran over.
-        #
-        # Only emit the category onto the statement itself when the benefaction
-        # names a single object.  501 benefactions list several objects and 135
-        # of those span more than one category; flattening them here would pair
-        # every category with every subtype and silently corrupt the data.  Such
-        # benefactions get their categories on per-object nodes instead, so that
-        # each category keeps its own subtype and source.
-        objs = benef.get('objects') or []
-        classified = [o for o in objs if o.get('object_category')]
-        if len(classified) == 1:
-            obj = classified[0]
-            lines.append(f'    epig:objectCategory <{EPIGO_NS}{obj["object_category"]}> ;')
-            if obj.get('object_subtype'):
-                lines.append(f'    epig:objectSubtype <{EPIGO_NS}{obj["object_subtype"]}> ;')
-            if obj.get('object_category_source'):
-                lines.append(f'    epig:objectCategorySource {_lit(obj["object_category_source"])} ;')
-        elif len(classified) > 1:
-            for n, obj in enumerate(classified):
-                o_uri = f'{mk_uri[:-1]}/object/{n}>'
-                lines.append(f'    epig:hasObjectStatement {o_uri} ;')
-                obj_lines.append(f'  {o_uri}')
-                obj_lines.append(f'    a epig:BenefactionObjectStatement ;')
-                if obj.get('object'):
-                    obj_lines.append(f'    epig:objectText {_lit(obj["object"])} ;')
-                if obj.get('object_type'):
-                    obj_lines.append(f'    epig:objectType {_lit(obj["object_type"])} ;')
-                obj_lines.append(
-                    f'    epig:objectCategory <{EPIGO_NS}{obj["object_category"]}> ;')
-                if obj.get('object_subtype'):
-                    obj_lines.append(
-                        f'    epig:objectSubtype <{EPIGO_NS}{obj["object_subtype"]}> ;')
-                if obj.get('object_category_source'):
-                    obj_lines.append(
-                        f'    epig:objectCategorySource '
-                        f'{_lit(obj["object_category_source"])} ;')
-                obj_lines[-1] = obj_lines[-1][:-1].rstrip() + ' .'
-                obj_lines.append('')
-        if benef.get('cost'):
-            lines.append(f'    epig:costOriginalText {_lit(benef["cost"])} ;')
-        if benef.get('cost_conversion_reasoning'):
-            lines.append(f'    epig:costConversionReasoning {_lit(benef["cost_conversion_reasoning"])} ;')
-
-        # Funding provenance (ex sua pecunia / ex testamento / pecunia publica …).
-        # Only emitted when the inscription text actually supports it: an
-        # unmatched benefaction gets no fundingType rather than epigf:unknown,
-        # and recurrence is omitted unless a formula attests it.
-        funding_keys = _infer_funding_types(benef)
-        for key in funding_keys:
-            lines.append(f'    epig:fundingType <{EPIGF_NS}{key}> ;')
-        # Evidence is only evidence of something: without a matched fundingType the
-        # cost/notes text is a description of the gift, not of where the money came
-        # from, so it would misrepresent the ontology's intent to record it here.
-        if funding_keys:
-            funding_evidence = ' | '.join(
-                p for p in (benef.get('cost', ''), benef.get('notes', '')) if p
-            )
-            if funding_evidence:
-                lines.append(f'    epig:fundingEvidence {_lit(funding_evidence)} ;')
-        recurrence = _infer_recurrence(benef)
-        if recurrence:
-            lines.append(f'    epig:recurrence {_lit(recurrence)} ;')
+    def recip_communities(benef):
+        # recipient_communities は enrich が付与した受益者。community_id が null の
+        # もの（碑文中の共同体一覧に対応先がないもの）は URI を作れないため除く。
+        return [rc.get('community_id') for rc in (benef.get('recipient_communities') or [])
+                if rc.get('community_id') is not None]
 
     # Always use persons[].benefactions as primary source — it contains enriched
     # fields (cost_numeric, objects, recipient_communities) that top-level lacks.
@@ -1013,30 +1063,22 @@ def _build_benefaction_statements(record: dict, extract_act_uri: str | None,
     #
     # Deduplication: when the same physical act (same object + benefaction_type)
     # appears under multiple persons, merge into one BenefactionStatement with
-    # all agents listed.  We use (benefaction_type, object, benefaction_text[:60])
-    # as the identity key; the first occurrence wins as the canonical benef dict.
+    # all agents listed.  The first occurrence is the canonical benef dict.
     raw_person_benefactions = []
-    benef_paths: dict = {}     # id(benef) -> JSON path, for _STMT_PATHS
+    benef_paths: dict = {}     # id(benef) -> JSON path
     for pi, person in enumerate(record.get('persons', [])):
         if person.get('person_name', '') in ('Parse Error', 'Error', 'No Text'):
             continue
-        p_id  = person.get('person_id', 0)
-        p_uri = _eref_person(edcs_id, p_id)
+        p_uri = _eref_person(edcs_id, person.get('person_id', 0))
         for bj, benef in enumerate(person.get('benefactions', [])):
             raw_person_benefactions.append((benef, p_uri))
             benef_paths[id(benef)] = f'persons[{pi}].benefactions[{bj}]'
 
-    # Group by identity key → (canonical_benef, [agent_uris])
-    # Key: (benefaction_type, object) — benefaction_text often varies per agent,
-    # so we exclude it from the key to catch cross-agent duplicates of the same act.
     from collections import OrderedDict
     merged: 'OrderedDict[tuple, tuple]' = OrderedDict()
     merged_paths: dict = {}    # id(canonical benef) -> JSON paths of the merged acts
     for benef, p_uri in raw_person_benefactions:
-        key = (
-            benef.get('benefaction_type', ''),
-            benef.get('object', ''),
-        )
+        key = (benef.get('benefaction_type', ''), benef.get('object', ''))
         if key not in merged:
             merged[key] = (benef, [])
             merged_paths[id(benef)] = []
@@ -1044,129 +1086,57 @@ def _build_benefaction_statements(record: dict, extract_act_uri: str | None,
             merged[key][1].append(p_uri)
         merged_paths[id(merged[key][0])].append(benef_paths[id(benef)])
 
-    person_benefactions = [(benef, agents) for benef, agents in merged.values()]
+    for benef, agent_uris in merged.values():
+        paths = merged_paths[id(benef)]
+        latest = _emit_versions(
+            lines, hist,
+            hist.versions(lambda st, p=paths[0]: change_log.get_at(st, p, None), paths),
+            lambda v, i=i: _mk_benefaction(edcs_id, i, v),
+            lambda el, uri, agents=agent_uris: _benef_body(
+                edcs_id, el, uri, agents, [], recip_communities(el)))
+        latest_uris.append(latest)
+        _STMT_PATHS[latest] = paths
+        i += 1
 
     top_benefactions = record.get('benefactions', [])
-    use_top = not person_benefactions and bool(top_benefactions)
+    if not merged and top_benefactions:
+        for k, _ in enumerate(top_benefactions):
+            path = f'benefactions[{k}]'
 
-    if person_benefactions:
-        for benef, agent_uris in person_benefactions:
-            has_cost  = benef.get('cost_numeric') is not None and cost_act_uri
-            has_obj   = benef.get('objects') is not None and obj_act_uri
-            has_recip = benef.get('recipient_communities') is not None and recip_act_uri
+            def body(el, uri):
+                agent_p_id = el.get('agent_person_id')
+                agent_c_id = el.get('agent_community_id')
+                agents = ([_eref_person(edcs_id, agent_p_id)] if agent_p_id is not None
+                          else [_eref_community(edcs_id, agent_c_id)] if agent_c_id is not None
+                          else [])
+                return _benef_body(edcs_id, el, uri, agents, el.get('recipient_person_ids', []),
+                                   el.get('recipient_community_ids', []))
 
-            # ── v0: extract-only ──────────────────────────────────────────────────
-            v0_uri = _mk_benefaction(edcs_id, i, 0)
-            _emit_benef_base(benef, v0_uri, agent_uris, False, [], [])
-            if extract_act_uri:
-                lines.append(f'    hmkia:generatedBy {extract_act_uri} ;')
-            _close(lines)
-            lines.append('')
-
-            prev_uri = v0_uri
-            v = 1
-
-            # ── v1: cost fields ───────────────────────────────────────────────────
-            if has_cost:
-                vn_uri = _mk_benefaction(edcs_id, i, v)
-                _emit_benef_base(benef, vn_uri, agent_uris, False, [], [])
-                try:
-                    lines.append(f'    epig:costNumeric {_int_lit(benef["cost_numeric"])} ;')
-                except (ValueError, TypeError):
-                    lines.append(f'    epig:costNumeric {_lit(str(benef["cost_numeric"]))} ;')
-                if benef.get('cost_unit'):
-                    lines.append(f'    epig:costUnit {_lit(benef["cost_unit"])} ;')
-                lines.append(f'    hmkia:generatedBy {cost_act_uri} ;')
-                lines.append(f'    prov:wasRevisionOf {prev_uri} ;')
-                _close(lines)
-                lines.append('')
-                prev_uri = vn_uri
-                v += 1
-
-            # ── v2: object split fields ───────────────────────────────────────────
-            if has_obj:
-                vn_uri = _mk_benefaction(edcs_id, i, v)
-                _emit_benef_base(benef, vn_uri, agent_uris, False, [], [])
-                if has_cost and benef.get('cost_numeric') is not None:
-                    try:
-                        lines.append(f'    epig:costNumeric {_int_lit(benef["cost_numeric"])} ;')
-                    except (ValueError, TypeError):
-                        lines.append(f'    epig:costNumeric {_lit(str(benef["cost_numeric"]))} ;')
-                    if benef.get('cost_unit'):
-                        lines.append(f'    epig:costUnit {_lit(benef["cost_unit"])} ;')
-                lines.append(f'    hmkia:generatedBy {obj_act_uri} ;')
-                lines.append(f'    prov:wasRevisionOf {prev_uri} ;')
-                _close(lines)
-                lines.append('')
-                prev_uri = vn_uri
-                v += 1
-
-            # ── v3: recipient fields ──────────────────────────────────────────────
-            if has_recip:
-                # recipient_communities は enrich が付与した受益者。community_id が
-                # null のもの（碑文中の共同体一覧に対応先がないもの）は URI を作れ
-                # ないため除く。受益者は v3 以降でのみ現れる値なので、v0〜v2 には
-                # 渡さずこのバージョンから出力する。
-                recip_c_ids = [
-                    rc.get('community_id')
-                    for rc in (benef.get('recipient_communities') or [])
-                    if rc.get('community_id') is not None
-                ]
-                vn_uri = _mk_benefaction(edcs_id, i, v)
-                _emit_benef_base(benef, vn_uri, agent_uris, False, [], recip_c_ids)
-                if has_cost and benef.get('cost_numeric') is not None:
-                    try:
-                        lines.append(f'    epig:costNumeric {_int_lit(benef["cost_numeric"])} ;')
-                    except (ValueError, TypeError):
-                        lines.append(f'    epig:costNumeric {_lit(str(benef["cost_numeric"]))} ;')
-                    if benef.get('cost_unit'):
-                        lines.append(f'    epig:costUnit {_lit(benef["cost_unit"])} ;')
-                lines.append(f'    hmkia:generatedBy {recip_act_uri} ;')
-                lines.append(f'    prov:wasRevisionOf {prev_uri} ;')
-                _close(lines)
-                lines.append('')
-                prev_uri = vn_uri
-
-            latest_uris.append(prev_uri)
-            _STMT_PATHS[prev_uri] = merged_paths.get(id(benef), [])
+            latest = _emit_versions(
+                lines, hist,
+                hist.versions(lambda st, p=path: change_log.get_at(st, p, None), [path]),
+                lambda v, i=i: _mk_benefaction(edcs_id, i, v), body)
+            latest_uris.append(latest)
+            _STMT_PATHS[latest] = [path]
             i += 1
 
-    if use_top:
-        for benef in top_benefactions:
-            agent_p_id  = benef.get('agent_person_id')
-            agent_c_id  = benef.get('agent_community_id')
-            recip_p_ids = benef.get('recipient_person_ids', [])
-            recip_c_ids = benef.get('recipient_community_ids', [])
-            if agent_p_id is not None:
-                agent_uri = _eref_person(edcs_id, agent_p_id)
-            elif agent_c_id is not None:
-                agent_uri = _eref_community(edcs_id, agent_c_id)
-            else:
-                agent_uri = None
-            v0_uri = _mk_benefaction(edcs_id, i, 0)
-            _emit_benef_base(benef, v0_uri, agent_uri, agent_c_id is not None,
-                             recip_p_ids, recip_c_ids)
-            if extract_act_uri:
-                lines.append(f'    hmkia:generatedBy {extract_act_uri} ;')
-            _close(lines)
-            lines.append('')
-            latest_uris.append(v0_uri)
-            _STMT_PATHS[v0_uri] = [f'benefactions[{_index_of(top_benefactions, benef)}]']
-            i += 1
-
-    return lines + obj_lines, latest_uris
+    return lines, latest_uris
 
 
-def _build_relationship_statements(record: dict) -> tuple[list[str], list[str]]:
+def _rel_ident(rel: dict) -> tuple:
+    return (rel.get('source_person_id'), rel.get('target_person_id'),
+            rel.get('target_community_id'))
+
+
+def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[list[str], list[str]]:
     """
     Emit versioned epig:RelationshipStatement nodes from person_relationships.
 
-    When a reextract activity exists:
-      v0: the original extract values, sourced from _provenance.snapshots if available
-          (so the snapshot's actual property values are preserved, not the current ones)
-      v1: current (reextracted) values, linked via prov:wasRevisionOf → v0
-
-    When no reextract: single v0 with current values.
+    関係は再抽出でリストごと作り直されることがあり、位置では前の版と対応しない。
+    そのため前の時点の関係は「誰から誰（どの共同体）への関係か」で探す。同じ組が
+    複数あれば property が同じものを優先する。中身が変わった行為ごとに版ができ、
+    再抽出で一度消えて戻された関係（restore_community_relationships）は、
+    抽出時と同じ中身なので抽出の版のまま残る。
 
     Returns (lines, latest_uris) where latest_uris[i] is the most recent version URI
     for statement slot i — used by build_source_graph for hmkp:mentions.
@@ -1174,116 +1144,50 @@ def _build_relationship_statements(record: dict) -> tuple[list[str], list[str]]:
     edcs_id = record.get('edcs_id', 'Unknown')
     lines: list[str] = []
     latest_uris: list[str] = []
-    provenance = record.get('_provenance', {})
-    activities = provenance.get('activities', [])
-
-    extract_rel_uri   = _act_uri_for_type(activities, 'extract')
-    # _act_uri_for_field looks for the activity that lists 'person_relationships'
-    # in generated_fields — that is always the reextract act when present.
-    # Fall back to type-based lookup. Note: reextract_rel_uri must differ from
-    # extract_rel_uri to trigger v0/v1 versioning; we compare activity IDs below.
-    _reextract_act = next(
-        (a for a in activities if a.get('type') == 'reextract_relationships'), None
-    ) or next(
-        (a for a in activities
-         if 'person_relationships' in a.get('generated_fields', [])
-         and a.get('type') != 'extract'), None
-    )
-    reextract_rel_uri = _activity_uri(_reextract_act['activity_id']) if _reextract_act else None
-    extract_rel_act_id = next(
-        (a['activity_id'] for a in activities if a.get('type') == 'extract'), None
-    )
-    has_reextract = bool(reextract_rel_uri and (
-        not _reextract_act or _reextract_act.get('activity_id') != extract_rel_act_id
-    ))
-
-    # Build index of snapshot values keyed by (source_person_id, target_person_id, target_community_id)
-    # so we can look up the original extract values for each relationship slot.
-    snapshot_rels: dict[tuple, dict] = {}
-    for snap in provenance.get('snapshots', []):
-        if snap.get('field') != 'person_relationships':
-            continue
-        for snap_rel in snap.get('value', []):
-            key = (
-                snap_rel.get('source_person_id'),
-                snap_rel.get('target_person_id'),
-                snap_rel.get('target_community_id'),
-            )
-            snapshot_rels[key] = snap_rel
-
-    rels = record.get('person_relationships', record.get('relationships', []))
+    rel_key = 'person_relationships' if 'person_relationships' in record else 'relationships'
+    rels = record.get(rel_key, [])
     i = 0
 
-    def _rel_triples(mk_uri: str, rel_dict: dict) -> None:
+    def body(rel_dict, uri):
         src_p_id = rel_dict.get('source_person_id')
         tgt_p_id = rel_dict.get('target_person_id')
         tgt_c_id = rel_dict.get('target_community_id')
         src_uri = _eref_person(edcs_id, src_p_id)
         tgt_uri = (_eref_person(edcs_id, tgt_p_id) if tgt_p_id is not None
                    else _eref_community(edcs_id, tgt_c_id))
-        lines.append(f'  {mk_uri}')
-        lines.append(f'    a epig:RelationshipStatement ;')
-        lines.append(f'    hmki:references {src_uri} ;')
-        lines.append(f'    hmki:references {tgt_uri} ;')
-        lines.append(f'    epig:source {src_uri} ;')
-        lines.append(f'    epig:target {tgt_uri} ;')
+        out = ['    a epig:RelationshipStatement ;',
+               f'    hmki:references {src_uri} ;',
+               f'    hmki:references {tgt_uri} ;',
+               f'    epig:source {src_uri} ;',
+               f'    epig:target {tgt_uri} ;']
         if rel_dict.get('type'):
-            lines.append(f'    epig:relationshipType {_lit(rel_dict["type"])} ;')
+            out.append(f'    epig:relationshipType {_lit(rel_dict["type"])} ;')
         if rel_dict.get('property'):
-            lines.append(f'    epig:relationshipProperty {_lit(rel_dict["property"])} ;')
+            out.append(f'    epig:relationshipProperty {_lit(rel_dict["property"])} ;')
         if rel_dict.get('property_text'):
-            lines.append(f'    epig:evidence {_lit(rel_dict["property_text"])} ;')
+            out.append(f'    epig:evidence {_lit(rel_dict["property_text"])} ;')
+        return out, []
 
-    for rel in rels:
-        src_p_id = rel.get('source_person_id')
-        tgt_p_id = rel.get('target_person_id')
-        tgt_c_id = rel.get('target_community_id')
-
-        if src_p_id is None:
+    for k, rel in enumerate(rels):
+        if rel.get('source_person_id') is None:
             continue
-        if tgt_p_id is None and tgt_c_id is None:
+        if rel.get('target_person_id') is None and rel.get('target_community_id') is None:
             continue
+        ident, prop = _rel_ident(rel), rel.get('property')
 
-        if rel.get('generated_by_activity'):
-            # restored from the extract snapshot (restore_community_relationships.py):
-            # the extract act produced it and no later act revised it, so a single v0.
-            v0_uri = _mk_relationship(edcs_id, i, 0)
-            _rel_triples(v0_uri, rel)
-            lines.append(f'    hmkia:generatedBy {_activity_uri(rel["generated_by_activity"])} ;')
-            _close(lines)
-            lines.append('')
-            latest_uris.append(v0_uri)
-        elif has_reextract:
-            # v0: original extract values (from snapshot if available, else current)
-            snap_key = (src_p_id, tgt_p_id, tgt_c_id)
-            v0_rel = snapshot_rels.get(snap_key, rel)
-            v0_uri = _mk_relationship(edcs_id, i, 0)
-            _rel_triples(v0_uri, v0_rel)
-            if extract_rel_uri:
-                lines.append(f'    hmkia:generatedBy {extract_rel_uri} ;')
-            _close(lines)
-            lines.append('')
-            # v1: reextracted (current) values
-            v1_uri = _mk_relationship(edcs_id, i, 1)
-            _rel_triples(v1_uri, rel)
-            lines.append(f'    hmkia:generatedBy {reextract_rel_uri} ;')
-            lines.append(f'    prov:wasRevisionOf {v0_uri} ;')
-            _close(lines)
-            lines.append('')
-            latest_uris.append(v1_uri)
-        else:
-            # no reextract: single v0
-            v0_uri = _mk_relationship(edcs_id, i, 0)
-            _rel_triples(v0_uri, rel)
-            act_uri = extract_rel_uri or reextract_rel_uri
-            if act_uri:
-                lines.append(f'    hmkia:generatedBy {act_uri} ;')
-            _close(lines)
-            lines.append('')
-            latest_uris.append(v0_uri)
+        def locate(state, k=k, ident=ident, prop=prop):
+            lst = state.get(rel_key) or []
+            if k < len(lst) and isinstance(lst[k], dict) and _rel_ident(lst[k]) == ident \
+                    and lst[k].get('property') == prop:
+                return lst[k]
+            same = [r for r in lst if isinstance(r, dict) and _rel_ident(r) == ident]
+            return next((r for r in same if r.get('property') == prop), same[0] if same else None)
 
-        rel_key = 'person_relationships' if 'person_relationships' in record else 'relationships'
-        _STMT_PATHS[latest_uris[-1]] = [f'{rel_key}[{_index_of(rels, rel)}]']
+        path = f'{rel_key}[{k}]'
+        latest = _emit_versions(lines, hist, hist.versions(locate, [path]),
+                                lambda v, i=i: _mk_relationship(edcs_id, i, v), body)
+        latest_uris.append(latest)
+        _STMT_PATHS[latest] = [path]
         i += 1
 
     return lines, latest_uris
@@ -1291,9 +1195,9 @@ def _build_relationship_statements(record: dict) -> tuple[list[str], list[str]]:
 
 # ── History graph (superseded values) ─────────────────────────────────────────
 
-# JSON field -> RDF predicate for the fields that can appear in value_history.
-# EntityReference attributes only: statements already carry their own _vN chain,
-# so a superseded statement value is reachable without a history entry.
+# JSON field -> RDF predicate for superseded EntityReference attributes in the
+# history graph.  Statements (career, benefaction) carry their own _vN chain.
+# An attribute without an entry here is still emitted, as prov:value (JSON).
 HISTORY_FIELD_PREDICATE = {
     'persons[].person_name':                       'epig:personName',
     'persons[].person_name_readable':              'hmki:surfaceForm',
@@ -1327,11 +1231,8 @@ HISTORY_FIELD_PREDICATE = {
     'communities[].evidence':                      'epig:evidence',
 }
 
-HISTORY_PATH_RE = re.compile(r'^(?P<kind>person|community)/(?P<idx>\d+)\.(?P<field>.+)$')
-
-
 def _history_value_literal(field_label: str, value) -> str | None:
-    """Render a superseded value using the same datatype as the live triple."""
+    """Render a superseded scalar value using the same datatype as the live triple."""
     if value is None or value == '' or value == []:
         return None
     if field_label == 'persons[].divinity':
@@ -1344,85 +1245,97 @@ def _history_value_literal(field_label: str, value) -> str | None:
     return _lit(value)
 
 
-def build_history_graph(record: dict) -> list[str]:
+# EntityReference の下にあるが、参照の属性ではなく別の言明として版を持つもの
+_REF_STATEMENT_KEYS = {'persons': ('career_path', 'benefactions'), 'communities': ()}
+
+
+def _time_lit(ts: str) -> str:
+    return _dt_lit(ts) if 'T' in ts else f'"{ts}"^^<{XSD_NS}date>'
+
+
+def build_history_graph(record: dict, hist: RecordHistory) -> list[str]:
     """
     Emit superseded EntityReference values into an append-only history graph.
 
-    EntityReference URIs are stable and their attributes live in a graph named
-    after the extract date, so regenerating an inscription rewrites that graph
-    in place and the previous value disappears from the store. Statements avoid
-    this by minting _vN successors; entity references cannot, because hundreds
-    of statements cite them (see the editor write-back rationale).
+    EntityReference URIs are stable (hundreds of statements cite them), so they
+    cannot mint _vN successors the way statements do; the current value is on the
+    reference and every replaced value becomes its own prov:Entity here, tied to
+    the reference by prov:specializationOf.
 
-    Each superseded value therefore becomes its own prov:Entity, tied to the
-    reference it is a past state of by prov:specializationOf, and bracketed by
-    prov:generatedAtTime / prov:invalidatedAtTime. The graph is separate from
-    the current-value graph so ordinary read queries never pay for it, and it
-    is keyed on the inscription rather than a run date so re-ingest adds to it
-    rather than replacing it.
-
-    All terms are PROV-O, which epig_ontology.ttl already imports; no new
-    vocabulary is required.
+    旧値は変更記録から作る: 人物・共同体の属性を変えた行為ごとに、変わる前の値を
+    一つの状態として出す。hmkia:generatedBy はその値を最後に作った行為、
+    prov:wasInvalidatedBy は値を変えた行為。述語の対応がない属性や、リスト・dict の
+    値は prov:value に JSON で入れ、rdfs:label に属性の型を書く（捨てない）。
     """
-    history = record.get('_provenance', {}).get('value_history', [])
-    if not history:
+    acts = hist.acts
+    if hist.broken or len(acts) < 2:
         return []
-
     edcs_id = record.get('edcs_id', 'Unknown')
-    graph_uri = f'<{GRAPH_NS}{_safe_id(edcs_id)}/history>'
-    lines = [f'{graph_uri} {{', '']
+    out: list[str] = []
 
-    # Number the states of each attribute in the order they were superseded, so
-    # the URI carries the sequence and successive states can be chained.
-    seen = defaultdict(int)
-    emitted = 0
+    def act_time(i):
+        return change_log.act_time(acts[i])
 
-    for entry in sorted(history, key=lambda e: e.get('superseded_at') or ''):
-        path = entry.get('path', '')
-        m = HISTORY_PATH_RE.match(path)
-        field_label = entry.get('field', '')
-        predicate = HISTORY_FIELD_PREDICATE.get(field_label)
-        if not m or not predicate:
-            continue
-        value_lit = _history_value_literal(field_label, entry.get('value'))
-        if value_lit is None:
-            continue
+    for coll, kind, eref in (('persons', 'person', _eref_person),
+                             ('communities', 'community', _eref_community)):
+        skip = _REF_STATEMENT_KEYS[coll]
+        for idx, cur in enumerate(record.get(coll) or []):
+            ref_id = cur.get('person_id' if kind == 'person' else 'community_id', idx)
+            ref_uri = eref(edcs_id, ref_id)
+            scope = f'{coll}[{idx}]'
+            seen: dict = defaultdict(int)
+            prev = None
+            for i, act in enumerate(acts):
+                if not hist.t.known(i):
+                    continue
+                ch = act.get('changes')
+                if prev is not None and ch and any(
+                        change_log.touches(c, scope) for c in change_log.changed_paths(ch)):
+                    before = change_log.get_at(hist.t.state_after(prev), scope, None)
+                    after = change_log.get_at(hist.t.state_after(i), scope, None)
+                    if isinstance(before, dict):
+                        after = after if isinstance(after, dict) else {}
+                        for attr in sorted(before):
+                            if attr in skip:
+                                continue
+                            old = before[attr]
+                            if attr in after and after[attr] == old:
+                                continue
+                            if old is None or old == '' or old == []:
+                                continue
+                            label = f'{coll}[].{attr}'
+                            n = seen[attr]
+                            seen[attr] = n + 1
+                            st_uri = f'<{ENTITYREF_NS}{_safe_id(edcs_id)}/{kind}/{ref_id}/{attr}/{n}>'
+                            out.append(f'  {st_uri}')
+                            out.append('    a prov:Entity ;')
+                            out.append(f'    prov:specializationOf {ref_uri} ;')
+                            pred = HISTORY_FIELD_PREDICATE.get(label)
+                            lit = (_history_value_literal(label, old)
+                                   if pred and not isinstance(old, (list, dict)) else None)
+                            if lit is not None:
+                                out.append(f'    {pred} {lit} ;')
+                            else:
+                                out.append(f'    prov:value {_lit(json.dumps(old, ensure_ascii=False, sort_keys=True))} ;')
+                                out.append(f'    rdfs:label {_lit(label)} ;')
+                            producer = hist.t.last_toucher(f'{scope}.{attr}', i)
+                            if producer is not None:
+                                out.append(f'    hmkia:generatedBy {hist.act_uri(producer)} ;')
+                                if act_time(producer):
+                                    out.append(f'    prov:generatedAtTime {_time_lit(act_time(producer))} ;')
+                            out.append(f'    prov:wasInvalidatedBy {hist.act_uri(i)} ;')
+                            if n > 0:
+                                out.append(f'    prov:wasRevisionOf <{ENTITYREF_NS}{_safe_id(edcs_id)}/'
+                                           f'{kind}/{ref_id}/{attr}/{n - 1}> ;')
+                            if act_time(i):
+                                out.append(f'    prov:invalidatedAtTime {_time_lit(act_time(i))} ;')
+                            _close(out)
+                            out.append('')
+                prev = i
 
-        idx = int(m.group('idx'))
-        ref_uri = (_eref_person(edcs_id, idx) if m.group('kind') == 'person'
-                   else _eref_community(edcs_id, idx))
-
-        key = f'{m.group("kind")}/{idx}/{m.group("field")}'
-        n = seen[key]
-        seen[key] = n + 1
-        state_uri = (f'<{ENTITYREF_NS}{_safe_id(edcs_id)}/{m.group("kind")}/'
-                     f'{idx}/{m.group("field")}/{n}>')
-
-        lines.append(f'  {state_uri}')
-        lines.append(f'    a prov:Entity ;')
-        lines.append(f'    prov:specializationOf {ref_uri} ;')
-        lines.append(f'    {predicate} {value_lit} ;')
-        if entry.get('generated_by'):
-            lines.append(f'    hmkia:generatedBy {_activity_uri(entry["generated_by"])} ;')
-        if entry.get('generated_at'):
-            lines.append(f'    prov:generatedAtTime "{entry["generated_at"]}"^^xsd:dateTime ;')
-        if entry.get('superseded_by'):
-            lines.append(f'    prov:wasInvalidatedBy {_activity_uri(entry["superseded_by"])} ;')
-        if n > 0:
-            prev = (f'<{ENTITYREF_NS}{_safe_id(edcs_id)}/{m.group("kind")}/'
-                    f'{idx}/{m.group("field")}/{n - 1}>')
-            lines.append(f'    prov:wasRevisionOf {prev} ;')
-        lines.append(f'    prov:invalidatedAtTime '
-                     f'"{entry.get("superseded_at", "")}"^^xsd:dateTime .')
-        lines.append('')
-        emitted += 1
-
-    if not emitted:
+    if not out:
         return []
-
-    lines.append('}')
-    lines.append('')
-    return lines
+    return [f'<{GRAPH_NS}{_safe_id(edcs_id)}/history> {{', ''] + out + ['}', '']
 
 
 # ── Assessment status (docs/ASSESSMENT_STATUS_SPEC.md) ────────────────────────
@@ -1567,8 +1480,7 @@ def build_assessment_status_lines(record: dict) -> list:
     return lines
 
 
-def build_intrinsic_graph(record: dict, llm_date: str,
-                          extract_act_uri: str | None
+def build_intrinsic_graph(record: dict, llm_date: str, hist: RecordHistory
                           ) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
     """Build the Claude/LLM TriG block (EntityReferences + *Statements).
 
@@ -1578,7 +1490,6 @@ def build_intrinsic_graph(record: dict, llm_date: str,
     """
     edcs_id   = record.get('edcs_id', 'Unknown')
     graph_uri = f'<{GRAPH_NS}{edcs_id}/claude/{llm_date}>'
-    activities = record.get('_provenance', {}).get('activities', [])
 
     lines = [f'{graph_uri} {{', '']
 
@@ -1586,15 +1497,15 @@ def build_intrinsic_graph(record: dict, llm_date: str,
     if eref_lines:
         lines += ['  # EntityReferences', ''] + eref_lines
 
-    career_lines, career_latest = _build_career_statements(record, extract_act_uri, activities)
+    career_lines, career_latest = _build_career_statements(record, hist)
     if career_lines:
         lines += ['  # CareerStatements', ''] + career_lines
 
-    benef_lines, benef_latest = _build_benefaction_statements(record, extract_act_uri, activities)
+    benef_lines, benef_latest = _build_benefaction_statements(record, hist)
     if benef_lines:
         lines += ['  # BenefactionStatements', ''] + benef_lines
 
-    rel_lines, rel_latest = _build_relationship_statements(record)
+    rel_lines, rel_latest = _build_relationship_statements(record, hist)
     if rel_lines:
         lines += ['  # RelationshipStatements', ''] + rel_lines
 
@@ -1622,12 +1533,12 @@ def process_json_file(json_path: Path, output_path: Path, scrape_date: str,
     extract_act_id, llm_date = _extract_act(all_activities)
     if not llm_date:
         llm_date = scrape_date
-    extract_act_uri = _activity_uri(extract_act_id) if extract_act_id else None
 
     parts: list[str] = [PREFIXES, '']
 
     # ── Provenance graph ──────────────────────────────────────────────────────
-    prov_lines = build_provenance_graph(all_activities, researchers=researchers or [])
+    prov_lines = build_provenance_graph(all_activities, researchers=researchers or [],
+                                        revises=compute_revises(data))
 
     entity_link_lines: list[str] = []
     for record in data:
@@ -1648,8 +1559,9 @@ def process_json_file(json_path: Path, output_path: Path, scrape_date: str,
             continue
 
         _STMT_PATHS.clear()
+        hist = RecordHistory(record)
         intrinsic_lines, career_latest, benef_latest, rel_latest, community_uris = \
-            build_intrinsic_graph(record, llm_date, extract_act_uri)
+            build_intrinsic_graph(record, llm_date, hist)
         if _ASSESSMENT is not None:
             _ASSESSMENT_LINES.extend(build_assessment_status_lines(record))
 
@@ -1659,7 +1571,7 @@ def process_json_file(json_path: Path, output_path: Path, scrape_date: str,
         parts.append('\n'.join(source_lines))
         parts.append('\n'.join(intrinsic_lines))
 
-        history_lines = build_history_graph(record)
+        history_lines = build_history_graph(record, hist)
         if history_lines:
             parts.append('\n'.join(history_lines))
 
@@ -1814,6 +1726,10 @@ def main() -> int:
         size_mb = merge_path.stat().st_size / (1024 * 1024)
         print(f'\nMerged file: {merge_path}  ({size_mb:.1f} MB)')
 
+    if _WARN:
+        print()
+        for k, v in _WARN.most_common():
+            print(f'  WARNING {v:7d}  {k}')
     print()
     print('=' * 70)
     print(f'Files written  : {total_files}')

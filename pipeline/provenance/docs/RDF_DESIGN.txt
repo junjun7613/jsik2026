@@ -1,0 +1,382 @@
+RDF構造設計概説
+================================================================================
+対象データ: pipeline/provenance/validated_career_graphs/
+生成スクリプト: pipeline/provenance/create_rdf_himiko.py
+作成日: 2026-04-20
+最終更新: 2026-10-14（RDF-star 記述を現行の n-ary Statement 方式に修正）
+================================================================================
+
+【2026-10-14 改訂について】
+旧版は「Named Graphs + PROV-O + RDF-star の混合アプローチ」を記述していたが、
+現行実装に RDF-star は存在しない。Enrich 由来フィールドの出典表示は、
+RDF-star の引用トリプルではなく、バージョン付き n-ary Statement ノードに
+hmkia:generatedBy を直接付与する方式に変更されている（§4）。
+またスキーマ全体が HIMIKO 上位オントロジーに整合する形に再編され、
+epig:Person / epig:CareerPosition 等の旧スタイル・クラスは
+hmk_ontology 側で owl:deprecated 指定済みである（§9）。
+
+
+1. 基本方針：Named Graphs + PROV-O + HIMIKO 上位オントロジー整合
+--------------------------------------------------------------------------------
+
+採用した設計:
+- EDCS由来の事実（碑文テキスト、出土地等）と LLMによる解釈（人物・経歴）を
+  別グラフに分離する
+- 解釈行為（スクリプト実行・人手修正）は専用のプロベナンスグラフに集約し、
+  複数碑文にまたがる同一実行を1リソースで表現する（§3）
+- 言明（経歴・寄進・関係）は n-ary な *Statement ノードとして表現し、
+  バージョン付き URI (_v0, _v1, ...) を持たせる（§4）
+- EntityReference（人物・共同体への言及）は URI を固定し、
+  過去の値は専用の history グラフに退避する（§6）
+
+表現手段の使い分け（重要）:
+  Named Graph  … 「情報の束がどの実行に由来するか」という出所の単位
+  Statement    … 「n項関係としての言明そのもの」の実体
+  この2つは競合する代替案ではなく、直交する関心事を担当する。
+  CareerStatement は〈人物・役職・場所・順序・典拠〉の多項関係であり
+  単一トリプルに還元できないため、名前付きグラフでは表現できない。
+  逆に「どの実行が生んだ束か」は Statement ノードでは表現できない。
+
+
+2. グラフ構造（Named Graphs）
+--------------------------------------------------------------------------------
+
+各碑文に対して最大3つの Named Graph を生成する:
+
+  <graph/EDCS-12345/edcs/2026-01-15>    # 史料物理層（EDCSスクレイプ）
+  <graph/EDCS-12345/claude/2026-02-10>  # 史料内在知識層（LLM解釈）
+  <graph/EDCS-12345/history>            # 過去値の退避先（§6、該当時のみ）
+
+加えて、全碑文・全実行にまたがる共有グラフを1つ持つ:
+
+  <graph/provenance>                    # 解釈行為層（全Act・全Agent を集約）
+
+グラフ URI の日付部分は、edcs グラフが --scrape-date 引数、claude グラフが
+extract アクティビティの timestamp 先頭10文字から決まる。
+
+----
+
+EDCSグラフ（史料物理層）に入るもの:
+  - epig:Inscription リソース
+  - epig:inscriptionText, epig:datingFrom, epig:datingTo
+  - epig:findspot → epig:Place, epig:province → epig:Province
+  - epig:publication
+  - epig:externalLink → epig:ExternalDatabaseLink（EDCS / SIRAR）
+  - schema:url（partner_link）
+  - hmkp:mentions → 各 Statement の最新バージョン URI と CommunityReference
+    （クライアントが prov:wasRevisionOf を辿らずに済むよう、常に最新版を指す）
+    共同体はどの Statement にも参加しない場合があり、Statement 経由では史料に
+    接続できない。このため HIMIKO 側で hmkp:mentions の range を
+    hmki:Statement ∪ hmki:EntityReference に緩和した（physical 層 v1.2.0、
+    2026-10-15）。それ以前は range が Statement のみで、CommunityReference を
+    指す 12,642 トリプルが range 違反になっていた。
+
+LLMグラフ（史料内在知識層）に入るもの:
+  - epig:PersonReference / epig:CommunityReference（hmki:EntityReference 系）
+  - 人物・共同体の属性（epig:personName, epig:socialStatus, epig:gender,
+    epig:ethnicity, epig:ageAtDeath, epig:isDivinity 等）
+  - epig:CareerStatement / epig:BenefactionStatement / epig:RelationshipStatement
+    （いずれもバージョン付き URI、§4）
+  - hmki:referencesEntity → hmke:Entity（皇帝のみ、Wikidata へ owl:sameAs）
+
+プロベナンスグラフに入るもの:
+  - 全 hmkia:InterpretationCreationAct / hmkia:InterpretationUpdateAct
+  - 全 hmkia:SoftwareAgent / hmkia:HumanAgent
+  - 各グラフ（prov:Entity）の wasGeneratedBy / wasDerivedFrom
+
+
+3. プロベナンスグラフ <graph/provenance> の構造
+--------------------------------------------------------------------------------
+
+Act ノード（スクリプト実行1回ぶんを1リソースとして記述）。
+type が extract / reextract_relationships のものを CreationAct、
+それ以外（enrich_*, schema_fix, manual_edit 等）を UpdateAct として型付けする。
+
+  <graph/provenance> {
+
+      # Extract（CreationAct）
+      <activity/extract_career_graph-extract-claude-...-20260419T120000Z>
+          a hmkia:InterpretationCreationAct ;
+          epig:script "extract_career_graph.py" ;
+          epig:activityType "extract" ;
+          hmkia:hasType "extract" ;
+          prov:wasAssociatedWith <agent/claude-sonnet-4-5-20250929> ;
+          prov:qualifiedAssociation [
+              a prov:Association ;
+              prov:agent <agent/claude-sonnet-4-5-20250929> ;
+              prov:hadRole hmkia:ExecutorRole
+          ] ;
+          hmkia:hasDate "2026-04-19T12:00:00Z"^^xsd:dateTime ;
+          prov:generatedAtTime "2026-04-19T12:00:00Z"^^xsd:dateTime .
+
+      # Enrich（UpdateAct）: 値を置き換えた相手の Act を hmkia:revises で参照
+      # （値を足しただけの Act は作成 Act を参照）
+      <activity/enrich_career_graphs-divinity-claude-...-20260420T091532Z>
+          a hmkia:InterpretationUpdateAct ;
+          epig:activityType "enrich_divinity" ;
+          hmkia:revises <activity/extract_career_graph-extract-...> ;
+          ... .
+
+      # Agent ノード
+      <agent/claude-sonnet-4-5-20250929>
+          a hmkia:SoftwareAgent , prov:SoftwareAgent ;
+          hmkia:agentName "claude-sonnet-4-5-20250929" ;
+          rdfs:label "claude-sonnet-4-5-20250929" .
+
+      # 研究者（--researcher で指定、責任主体として全 Act に付与）
+      <agent/person/researcher-0>
+          a hmkia:HumanAgent , prov:Person ;
+          hmkia:agentName "..." ;
+          owl:sameAs <https://orcid.org/...> .
+
+      # グラフ自体を prov:Entity として記述
+      <graph/EDCS-12345/claude/2026-02-10>
+          a prov:Entity ;
+          prov:wasGeneratedBy <activity/extract_career_graph-extract-...> ;
+          prov:wasDerivedFrom <graph/EDCS-12345/edcs/2026-01-15> .
+  }
+
+ポイント:
+  - activity_id はスクリプト・グループ・モデル・タイムスタンプの組み合わせで
+    一意になるため、同一実行で処理した複数碑文が同じ URI を共有できる
+  - hmkia:revises は、その Act が置き換えた・消した値を作った Act を指す。
+    値を足しただけの Act は作成（extract）Act を指す。changes の分からない Act
+    （移行で埋められなかった schema_fix など）は何も指さない
+    （2026-12-04 以前は「timestamp 順で直前の Act」を指していた。docs/CHANGE_LOG_SPEC.md）
+  - --researcher 指定時は ResponsiblePartyRole として全 Act に関連付けられる
+  - グラフを prov:Entity として記述することが、エディタ側で修正の新旧を
+    判定する根拠になる（§7）
+
+
+4. Statement のバージョニング（RDF-star は使用しない）
+--------------------------------------------------------------------------------
+
+版は変更記録（_provenance.activities[].changes、docs/CHANGE_LOG_SPEC.md）から作る。
+Statement が最初に現れた Act の直後の状態を _v0 とし、その後その Statement の値を
+変えた Act ごとに _v1, _v2 … を発行する。各版はその Act の直後の値を持ち、
+prov:wasRevisionOf で前の版を、hmkia:generatedBy でその Act を直接指す。
+中身が前の版と同じになる Act は版を作らない。
+
+例（LLMグラフ内、経歴の location が enrich で付与された場合）:
+
+  <graph/EDCS-12345/claude/2026-02-10> {
+
+      # v0: extract 由来のフィールドのみ
+      <mk/EDCS-12345/career/0_v0>
+          a epig:CareerStatement ;
+          hmki:references <entityref/EDCS-12345/person/0> ;
+          epig:subject    <entityref/EDCS-12345/person/0> ;
+          epig:positionText "aedilis" ;
+          epig:positionNormalized "aedilis" ;
+          epig:positionAbstract "aedilis" ;
+          epig:positionType "local-administration" ;
+          epig:order 1 ;
+          hmkia:generatedBy <activity/extract_career_graph-extract-...> .
+
+      # v1: location 系フィールドを追加した後続バージョン
+      <mk/EDCS-12345/career/0_v1>
+          a epig:CareerStatement ;
+          ...（v0 のフィールドを再掲）... ;
+          epig:location "Thugga" ;
+          epig:locationNormalized "Dougga" ;
+          epig:locationEvidence "aedili Thugga" ;
+          hmkia:generatedBy <activity/enrich_career_graphs-career_location-...> ;
+          prov:wasRevisionOf <mk/EDCS-12345/career/0_v0> .
+  }
+
+この方式を採る理由:
+  - RDF-star / SPARQL-star はトリプルストアごとの対応状況に差があり、
+    Fuseki での可搬性と SPARQL クエリの書きやすさを優先した
+  - Statement はもともと n項関係であり、ノードとして実体化する必要がある。
+    引用トリプルで出典だけを付けるより、ノードにまとめる方が一貫する
+  - バージョンを URI に持たせることで、旧版を破棄せず併置できる
+
+注意:
+  - 各版はその時点の全フィールドを持つ（差分ではなく完全な1バージョン）。
+    古い版には古い値が入るので、現在値だけを読むクエリは
+    FILTER NOT EXISTS { ?newer prov:wasRevisionOf ?s } で最新版に絞る
+  - hmkp:mentions は常に最新バージョンを指す（§2）
+  - 経歴・寄進は JSON の位置（persons[p].career_path[c] など）で前の版と対応させる。
+    関係はリストごと作り直されることがあるため、(source, target_person,
+    target_community) と property で前の版を探す
+  - EntityReference の属性（身分・性別等）はバージョニングせず §6 で扱う
+
+Enrichグループと対応フィールド:
+  divinity         : persons[].divinity, divinity_type,
+                     divinity_classification_reasoning
+  vital_events     : persons[].life_events
+  cost             : benefactions[].cost_numeric, cost_unit,
+                     cost_original, cost_conversion_reasoning
+  career_location  : career_path[].location, location_normalized,
+                     location_evidence
+  benef_objects    : benefactions[].objects
+  benef_recipients : benefactions[].recipient_communities
+  comm_benefactions: communities[].benefactions
+
+
+5. _provenance JSONとRDFの対応関係
+--------------------------------------------------------------------------------
+
+record._provenance.activities[] の各フィールドのマッピング:
+
+  activity_id       → <activity/{activity_id}>      プロベナンスグラフに記述
+  model_id          → <agent/{model_id}>             プロベナンスグラフに記述
+  timestamp         → hmkia:hasDate / prov:generatedAtTime
+  script            → epig:script
+  generated_fields  → その Act が書きうるフィールドの型（記録用）
+  changes           → 変えた箇所と変える前の値。各 Act の直後の状態を復元し、
+                      版・作り手・旧値をここから作る（change_log.py）
+  type / creation
+    "extract"       → hmkia:InterpretationCreationAct
+    その他           → hmkia:InterpretationUpdateAct（hmkia:revises 付き）
+  restored          → 移行時に value_history から復元した Act（rdfs:comment を付ける）
+
+value_history[] と snapshots[] は 2026-12-04 の移行で changes に取り込んだ。
+RDF 生成はもう読まない（JSON には残してある）。
+
+RDF生成時の処理フロー（process_json_file）:
+  1. 全レコードの _provenance.activities を走査し、
+     ユニークな activity_id ごとに Act を収集
+  2. 収集した Act・Agent を <graph/provenance> に一括出力し、
+     各グラフの prov:Entity 記述を閉じ括弧の前に差し込む
+  3. 碑文ごとに intrinsic グラフを先に構築し、
+     各 Statement の最新バージョン URI を得る
+  4. その URI を使って source グラフを構築（hmkp:mentions が最新版を指す）
+  5. 人物・共同体の属性を変えた Act があれば history グラフを出力
+
+
+6. 人手修正と過去値の保存
+--------------------------------------------------------------------------------
+
+Statement と EntityReference で扱いが異なる。これは意図的な非対称である。
+
+Statement（経歴・寄進・関係）:
+  葉ノードであり他から参照されることが少ないため、_vN で後続バージョンを
+  発行する。過去バージョンはグラフ内に残り続ける。
+
+EntityReference（人物・共同体）:
+  URI を固定する。1つの PersonReference は数百の epig:subject /
+  hmki:references から参照されるハブであり、修正のたびに新 URI を発行すると
+  既存の参照がすべて旧版を指したまま取り残されるため。
+  グラフは extract 日付で命名されるので再生成時に上書きされ、
+  過去値はそのままでは失われる。これを防ぐため、過去値は専用グラフに退避する:
+
+  <graph/EDCS-12345/history> {
+      <entityref/EDCS-12345/person/0/social_status/0>
+          a prov:Entity ;
+          prov:specializationOf <entityref/EDCS-12345/person/0> ;
+          epig:socialStatus "decurio" ;
+          hmkia:generatedBy <activity/...> ;
+          prov:generatedAtTime "..."^^xsd:dateTime ;
+          prov:wasInvalidatedBy <activity/...> ;
+          prov:invalidatedAtTime "..."^^xsd:dateTime .
+  }
+
+  - 同一属性が複数回更新された場合、末尾の連番が増え、
+    prov:wasRevisionOf で前の状態に連結される
+  - 現在値グラフとは分離されているため、通常の読み取りクエリは履歴の
+    コストを負担しない
+  - グラフ名が碑文単位（実行日を含まない）なので、再生成時に上書きされず
+    追記される
+  - 旧値は変更記録から作る。HISTORY_FIELD_PREDICATE に対応する述語があり値が
+    スカラーならその述語で、それ以外（リスト・dict、対応のない属性）は prov:value に
+    JSON で入れ rdfs:label に属性の型を書く。どの属性も捨てない
+  - 経歴・寄進は Statement の版で表すので、history グラフには出さない
+
+エディタからの修正の流れ（詳細は apply_editor_json.py / export_corrections_to_json.py）:
+  1. apply_editor_json.py が修正を editor グラフとして Fuseki に書き込む
+     （old_value 照合による競合検出つき）
+  2. export_corrections_to_json.py が修正を career graph JSON に書き戻す
+  3. 以降の enrich / RDF 再生成は修正後の JSON を読むため、
+     enrich の「値があるフィールドは飛ばす」ガードが修正を保護する
+  書き戻しを省くと、次回の再取り込みで機械グラフがタイムスタンプ順で
+  修正を上回り、修正が事実上見えなくなる点に注意。
+
+
+7. 修正の優先順位決定
+--------------------------------------------------------------------------------
+
+同一の主語・述語が複数グラフに存在しうる（抽出実行ごと＋人手修正ごと）。
+どの値が有効かは、グラフ名ではなくグラフ自身のプロベナンスから決まる:
+
+  GRAPH ?g { <subject> <predicate> ?o }
+  OPTIONAL { GRAPH ?gm { ?g prov:wasGeneratedBy ?act }
+             GRAPH ?ga { ?act prov:generatedAtTime ?t } }
+  ORDER BY DESC(?t)
+
+グラフ IRI を文字列ソートしてはならない。名前の中で種別が日付より前に来るため、
+.../edcs/2026-01-15 が .../claude/2026-05-03 より後ろにソートされてしまう。
+
+人手修正の判別は hmkia:HumanAgent かどうかで行う。
+機械抽出も LLM enrich も hmkia:InterpretationUpdateAct を記録するため、
+Act の型やグラフ名では人手修正を区別できない。
+
+
+8. 出力形式
+--------------------------------------------------------------------------------
+
+  TriG (.trig)    唯一の出力形式。碑文の置かれた地名ディレクトリ単位で1ファイル
+  all.trig        --merge 指定時に生成される全碑文マージ版
+
+（旧版に記載のあった N-Quads / Turtle 出力は実装されていない。
+  必要なら rapper や riot などの外部ツールで TriG から変換する）
+
+
+9. 旧スタイル・クラスの扱い
+--------------------------------------------------------------------------------
+
+HIMIKO 整合以前のスキーマで使われていた以下のクラスは、
+hmk_ontology 側で owl:deprecated true が付与されている:
+
+  epig:Person              → epig:PersonReference を使用
+  epig:Community           → epig:CommunityReference を使用
+  epig:CareerPosition      → epig:CareerStatement を使用
+  epig:Benefaction         → epig:BenefactionStatement を使用
+  epig:BenefactionObject   → （BenefactionStatement 内に統合）
+  epig:PersonRelationship  → epig:RelationshipStatement を使用
+  epig:RelationshipVersion → prov:Entity を使用
+  epig:normalizedName      → hmki:normalizedForm を使用（2026-10-15 廃止）
+
+epig:normalizedName の廃止について:
+  正規化表記が人物 = epig:normalizedName、共同体 = hmki:normalizedForm の
+  二系統に分裂しており、横断クエリが UNION を要する状態だった。
+  エディタの人物クエリは当初から hmki:normalizedForm を読んでいたため、
+  人物の正規化名が画面に出ない不具合が生じていた（皇帝 8,665 件）。
+  hmki:normalizedForm に統一し、RDF を再生成して解消済み。
+
+現行の create_rdf_himiko.py はこれらを出力しない。
+旧い出力ファイルや外部で書かれたクエリには残っている可能性があるため、
+参照時は置き換え先を確認すること。
+
+
+10. 名前空間
+--------------------------------------------------------------------------------
+
+  @prefix epig:   <http://epigraphic-careers.org/ontology#> .
+  @prefix hmkp:   <urn:himiko:ontology:physical:> .
+  @prefix hmki:   <urn:himiko:ontology:intrinsic:> .
+  @prefix hmke:   <urn:himiko:ontology:extrinsic:> .
+  @prefix hmkia:  <urn:himiko:ontology:interpretation:> .
+  @prefix prov:   <http://www.w3.org/ns/prov#> .
+  @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+  @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+  @prefix owl:    <http://www.w3.org/2002/07/owl#> .
+  @prefix pleiad: <https://pleiades.stoa.org/places/> .
+  @prefix schema: <https://schema.org/> .
+
+  ベースURI:    <http://epigraphic-careers.org/>
+  activity/     → 解釈行為
+  agent/        → エージェント（ソフトウェア・人間）
+  graph/        → 名前付きグラフ
+  inscription/  → 碑文
+  entityref/    → EntityReference および過去値の状態
+  mk/           → Statement（経歴・寄進・関係）
+  province/, place/, entity/, external-link/
+
+  注意: スラッシュやハイフンを含むローカル部は TriG パーサの制約により
+  プレフィックス形式で書けないため、完全 IRI <http://...> で出力している。
+
+  スキーマの正典は常に以下を参照すること:
+    /Users/junogawa/Dropbox/PC/Projects/hmk_ontology/ontology/
+
+================================================================================

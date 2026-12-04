@@ -22,6 +22,10 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CORPUS = SCRIPT_DIR / "validated_career_graphs" / "claude"
@@ -40,11 +44,11 @@ def restore_record(record, activity):
     acts = prov.get("activities", [])
     if not any(a.get("type") == "reextract_relationships" for a in acts):
         return 0
-    snaps = [s for s in prov.get("snapshots", [])
-             if s.get("field") == "person_relationships"]
-    if not snaps:
+    snap = extract_time_relationships(acts) or next(
+        (s for s in reversed(prov.get("snapshots", []))
+         if s.get("field") == "person_relationships"), None)
+    if not snap:
         return 0
-    snap = snaps[-1]
     current = record.get("person_relationships") or []
     have = {rel_key(r) for r in current}
     restored = []
@@ -57,12 +61,28 @@ def restore_record(record, activity):
         have.add(rel_key(r))
     if not restored:
         return 0
+    before = change_log.snapshot(record)
     record["person_relationships"] = current + restored
     record["relationships"] = copy.deepcopy(record["person_relationships"])
-    act = dict(activity, restored_count=len(restored),
-               restored_from_activity=snap["generated_by_activity"])
-    acts.append(act)
+    change_log.commit(record, before, dict(
+        activity, restored_count=len(restored),
+        restored_from_activity=snap["generated_by_activity"]))
     return len(restored)
+
+
+def extract_time_relationships(acts):
+    """再抽出の activity の変更記録から、再抽出前の関係リストを取り出す.
+
+    旧来の _provenance.snapshots の代わり（docs/CHANGE_LOG_SPEC.md）。
+    """
+    for a in acts:
+        if a.get("type") != "reextract_relationships":
+            continue
+        old = ((a.get("changes") or {}).get("replace") or {}).get("person_relationships")
+        if old is not None:
+            producer = next((x["activity_id"] for x in acts if x.get("type") == "extract"), None)
+            return {"value": old, "generated_by_activity": producer}
+    return None
 
 
 def main():

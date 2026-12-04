@@ -34,6 +34,9 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 MAP_PATH = REPO_ROOT / "network_analysis/mapping/object_category_map.json"
@@ -145,17 +148,13 @@ def iter_objects(record):
                 yield o
 
 
-def register_activity(record, activity_id):
-    """_provenance.activities に本パスを登録する.
+def register_activity(record, before, activity_id):
+    """_provenance.activities に本パスを追記する.
 
-    create_rdf_himiko.py は generated_fields にフィールドパスが載っている
-    活動しか参照しないため、ここで登録しないと RDF 化時に無視される。
-    再実行時は同一 activity_id で上書きし、重複登録を避ける。
+    値が一つも変わらなければ追記しない。前回の実行の記録は消さない
+    （変えた箇所と変える前の値は change_log が記録する）。
     """
-    prov = record.setdefault("_provenance", {})
-    acts = prov.setdefault("activities", [])
-    acts[:] = [a for a in acts if a.get("type") != ACTIVITY_TYPE]
-    acts.append({
+    return change_log.commit(record, before, {
         "activity_id": activity_id,
         "script": SCRIPT_NAME,
         "type": ACTIVITY_TYPE,
@@ -236,6 +235,7 @@ def main():
         touched = False
         for record in data:
             hit = False
+            before = change_log.snapshot(record)
             for o in iter_objects(record):
                 total += 1
                 c, s, h, nl, rl = clf.classify(o.get("object"),
@@ -261,8 +261,7 @@ def main():
                         o.pop("object_subtype", None)
                     o["object_category_source"] = h
                 hit = True
-            if hit:
-                register_activity(record, activity_id)
+            if hit and register_activity(record, before, activity_id):
                 touched = True
 
         if touched:

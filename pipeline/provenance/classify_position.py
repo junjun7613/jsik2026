@@ -19,7 +19,7 @@ other 3 に散っていた。
 既存の position_abstract / position_normalized / position は変更しない。
 抽出 LLM が生成し人手校訂の対象でもある別系統の値であり、上書きすると
 生成来歴が失われるため。position_type のみ称号に限って書き換えるが、
-元の値は _provenance.value_history に残す。
+元の値は activity の changes に残る（change_log.py、docs/CHANGE_LOG_SPEC.md）。
 
 全659種のうち統制するのは主要な52種（89.7%）のみ。position は役職名
 そのものでありローマの官職は本来多様であるため、残り609種は
@@ -36,6 +36,9 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
@@ -150,10 +153,12 @@ def validate_map(spec):
     return errors
 
 
-def register_activity(record, activity_id, map_version, retyped):
-    prov = record.setdefault("_provenance", {})
-    acts = prov.setdefault("activities", [])
-    acts[:] = [a for a in acts if a.get("type") != ACTIVITY_TYPE]
+def register_activity(record, before, activity_id, map_version, retyped):
+    """本パスの activity を、値が変わったときだけ追記する（前回の記録は消さない）.
+
+    変えた箇所と変える前の値は change_log が前後の比較で記録する。
+    返り値は追記したかどうか。
+    """
     entry = {
         "activity_id": activity_id,
         "script": SCRIPT_NAME,
@@ -165,7 +170,7 @@ def register_activity(record, activity_id, map_version, retyped):
     if retyped:
         entry["modified_fields"] = list(MODIFIED_FIELDS)
         entry["retyped_to_title"] = retyped
-    acts.append(entry)
+    return change_log.commit(record, before, entry)
 
 
 def write_atomic(path, data):
@@ -219,11 +224,6 @@ def main():
     tier_changes = collections.Counter()
     changed_files = 0
 
-    try:
-        from _provenance_utils import record_superseded_value
-    except ImportError:
-        record_superseded_value = None
-
     for path in files:
         try:
             with open(path, encoding="utf-8") as f:
@@ -236,6 +236,7 @@ def main():
         for record in data:
             hit = False
             retyped = 0
+            before = change_log.snapshot(record)
             for pi, person in enumerate(record.get("persons", [])):
                 for ci, c in enumerate(person.get("career_path") or []):
                     st["total"] += 1
@@ -245,18 +246,10 @@ def main():
                         st["uncontrolled"] += 1
                         continue
 
-                    # 前回の分類結果から tier が変わる場合は旧値を履歴に残す
+                    # 前回の分類結果から tier が変わるもの（旧値は change_log が記録する）
                     old_tier = c.get("position_tier")
                     if old_tier is not None and old_tier != tr:
                         tier_changes[(cn, old_tier, tr)] += 1
-                        if record_superseded_value:
-                            record_superseded_value(
-                                record,
-                                path=f"person/{pi}.career_path[{ci}].position_tier",
-                                field_label="career_path[].position_tier",
-                                old_value=old_tier,
-                                superseded_by={"activity_id": activity_id},
-                                superseded_at=now_iso())
 
                     c["position_canonical"] = cn
                     if tr is None:
@@ -276,23 +269,12 @@ def main():
                         old = c.get("position_type")
                         if old != "title":
                             oldtype[old] += 1
-                            # 書き換える前の値を履歴に残す。career_path は
-                            # Statement として _vN 版を持つが、JSON 上は
-                            # 同じキーに代入されるため元の値が消える。
-                            if record_superseded_value:
-                                record_superseded_value(
-                                    record,
-                                    path=f"person/{pi}.career_path[{ci}].position_type",
-                                    field_label="career_path[].position_type",
-                                    old_value=old,
-                                    superseded_by={"activity_id": activity_id},
-                                    superseded_at=now_iso())
                             c["position_type"] = "title"
                             retyped += 1
                             st["retyped_to_title"] += 1
 
-            if hit:
-                register_activity(record, activity_id, map_version, retyped)
+            # 値が一つも変わらなかったレコードには記録を足さない（ファイルも書かない）
+            if hit and register_activity(record, before, activity_id, map_version, retyped):
                 touched = True
 
         if touched:

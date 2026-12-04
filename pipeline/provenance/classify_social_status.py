@@ -39,6 +39,9 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 MAP_PATH = REPO_ROOT / "network_analysis/mapping/status_category_map.json"
@@ -220,10 +223,8 @@ def career_mentions(person, value, evidence):
     return False
 
 
-def register_activity(record, activity_id, migrated):
-    prov = record.setdefault("_provenance", {})
-    acts = prov.setdefault("activities", [])
-    acts[:] = [a for a in acts if a.get("type") != ACTIVITY_TYPE]
+def register_activity(record, before, activity_id, migrated):
+    """値が変わったときだけ本パスの activity を追記する（前回の記録は消さない）."""
     entry = {
         "activity_id": activity_id,
         "script": SCRIPT_NAME,
@@ -235,7 +236,7 @@ def register_activity(record, activity_id, migrated):
     if migrated:
         entry["modified_fields"] = list(MIGRATION_FIELDS)
         entry["migrated_entries"] = migrated
-    acts.append(entry)
+    return change_log.commit(record, before, entry)
 
 
 def write_atomic(path, data):
@@ -340,6 +341,7 @@ def main():
         for record in data:
             hit = False
             migrated = 0
+            before = change_log.snapshot(record)
             for p in record.get("persons", []):
                 kind, stmts, deleg = clf.classify(
                     p.get("social_status"), p.get("social_status_evidence"))
@@ -375,8 +377,7 @@ def main():
                 elif kind in ("delegated", "excluded"):
                     p["social_status_source"] = kind
 
-            if hit:
-                register_activity(record, activity_id, migrated)
+            if hit and register_activity(record, before, activity_id, migrated):
                 touched = True
 
         if touched:

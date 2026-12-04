@@ -32,6 +32,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import change_log  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 MAP_PATH = REPO_ROOT / "network_analysis/mapping/object_category_map.json"
@@ -210,11 +213,9 @@ def iter_pending(record):
                     yield o, b
 
 
-def register_activity(record, activity_id):
-    prov = record.setdefault("_provenance", {})
-    acts = prov.setdefault("activities", [])
-    acts[:] = [a for a in acts if a.get("type") != ACTIVITY_TYPE]
-    acts.append({
+def register_activity(record, before, activity_id):
+    """値が変わったときだけ本パスの activity を追記する（前回の記録は消さない）."""
+    return change_log.commit(record, before, {
         "activity_id": activity_id,
         "script": SCRIPT_NAME,
         "type": ACTIVITY_TYPE,
@@ -331,8 +332,10 @@ def main():
         print(f"  batch {bi+1}/{nb}  ({min((bi+1)*args.batch_size, len(targets))}"
               f"/{len(targets)})", flush=True)
 
-    # 3. 結果を反映
-    touched_records = set()
+    # 3. 結果を反映（変更記録のため、書き換える前の状態をレコードごとに取る）
+    befores = {}
+    for _, record, _, _ in targets:
+        befores.setdefault(id(record), (record, change_log.snapshot(record)))
     for path, record, o, b in targets:
         key = ((o.get("object") or "").strip().lower(),
                o.get("object_type") or "",
@@ -354,10 +357,9 @@ def main():
         stats[f"cat:{c}"] += 1
         results.append({"object": o.get("object"), "category": c,
                         "subtype": s, "reasoning": why})
-        rid = id(record)
-        if rid not in touched_records:
-            register_activity(record, activity_id)
-            touched_records.add(rid)
+
+    for record, before in befores.values():
+        register_activity(record, before, activity_id)
 
     for path, data in loaded.items():
         write_atomic(path, data)
