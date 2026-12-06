@@ -289,6 +289,22 @@ def _append(record, activity, changes):
     return act
 
 
+# ── 実行の時刻 ────────────────────────────────────────────────────────────────
+
+_ID_TIME = re.compile(r'(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})(\d{2})Z$')
+
+
+def run_timestamp(activity_id: str) -> str | None:
+    """activity_id 末尾の実行時刻（…-2026-11-22T063618Z）を ISO 形式で返す。
+
+    1 回の実行で付けるすべての activity の timestamp をこれにそろえる。レコードを
+    処理した時刻を個別に入れると、同じ activity が碑文ごとに別の日時を持ち、
+    RDF では一つの解釈行為に日時がいくつも付く。
+    """
+    m = _ID_TIME.search(activity_id or '')
+    return f'{m.group(1)}T{m.group(2)}:{m.group(3)}:{m.group(4)}Z' if m else None
+
+
 # ── 読む側 ────────────────────────────────────────────────────────────────────
 
 def act_time(act: dict) -> str:

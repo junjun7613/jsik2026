@@ -29,9 +29,16 @@ change_log.py を入れる前の activity は「どの項目を作ったか」�
 既に changes を持つ activity があるレコードは触らない（2 回実行しても同じ）。
 value_history と snapshots は消さずに残す（RDF 生成はもう読まない）。
 
+別の修正（--run-times）:
+  規則ベースの分類は、activity_id を実行開始の時刻から作る一方、timestamp には
+  レコードを処理した時刻を入れていた（2026-12-05 まで）。同じ activity が碑文ごとに
+  別の日時を持ち、RDF で一つの解釈行為に日時がいくつも付くので、activity_id に
+  時刻を含む activity の timestamp をその時刻にそろえる（change_log.run_timestamp）。
+
 usage:
     python3 backfill_change_log.py                 # dry-run（集計のみ）
     python3 backfill_change_log.py --apply
+    python3 backfill_change_log.py --run-times [--apply]
     python3 backfill_change_log.py --edcs EDCS-17701284   # 1 碑文の結果を表示
 """
 import argparse
@@ -252,6 +259,23 @@ def backfill_record(record, stats) -> bool:
     return True
 
 
+def fix_run_times(record, stats) -> bool:
+    """同じ実行の activity の timestamp を activity_id の時刻にそろえる。"""
+    changed = False
+    for a in (record.get('_provenance') or {}).get('activities') or []:
+        rt = cl.run_timestamp(a.get('activity_id'))
+        if rt and a.get('timestamp') and a['timestamp'] != rt:
+            stats[f'run_time:{a.get("type")}'] += 1
+            a['timestamp'] = rt
+            changed = True
+    if changed:
+        t = cl.reconstruct(record)
+        if t.broken_at is not None:
+            raise RuntimeError(f'{record.get("edcs_id")}: 時刻をそろえた後に整合しない（{t.broken_at}）')
+        stats['records'] += 1
+    return changed
+
+
 def write_atomic(path, data):
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.tmp_', suffix='.json')
     try:
@@ -270,6 +294,8 @@ def main():
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--edcs', help='この碑文の結果だけ表示する（書き込まない）')
     ap.add_argument('--report', help='集計を JSON で書き出す')
+    ap.add_argument('--run-times', action='store_true',
+                    help='同じ実行の activity の timestamp を activity_id の時刻にそろえる')
     args = ap.parse_args()
 
     stats = collections.Counter()
@@ -290,7 +316,7 @@ def main():
         changed = False
         for r in data:
             size_before += len(json.dumps(r.get('_provenance'), ensure_ascii=False))
-            if backfill_record(r, stats):
+            if (fix_run_times(r, stats) if args.run_times else backfill_record(r, stats)):
                 changed = True
             size_after += len(json.dumps(r.get('_provenance'), ensure_ascii=False))
         if changed and args.apply:

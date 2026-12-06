@@ -159,7 +159,8 @@ def register_activity(record, before, activity_id):
         "script": SCRIPT_NAME,
         "type": ACTIVITY_TYPE,
         "map_version": MAP_VERSION,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": (change_log.run_timestamp(activity_id)
+                      or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
         "generated_fields": list(GENERATED_FIELDS),
     })
 

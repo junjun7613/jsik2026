@@ -164,7 +164,7 @@ def register_activity(record, before, activity_id, map_version, retyped):
         "script": SCRIPT_NAME,
         "type": ACTIVITY_TYPE,
         "map_version": map_version,
-        "timestamp": now_iso(),
+        "timestamp": change_log.run_timestamp(activity_id) or now_iso(),
         "generated_fields": list(GENERATED_FIELDS),
     }
     if retyped:

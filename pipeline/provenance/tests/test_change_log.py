@@ -43,6 +43,13 @@ class PathTest(unittest.TestCase):
         self.assertFalse(cl.touches('persons[1]', 'persons[10]'))
 
 
+class RunTimestampTest(unittest.TestCase):
+    def test_from_activity_id(self):
+        self.assertEqual(cl.run_timestamp('classify_position-v1.1-rulebased-2026-11-22T063618Z'),
+                         '2026-11-22T06:36:18Z')
+        self.assertIsNone(cl.run_timestamp('extract_career_graph-extract-claude-20260421T181811Z'))
+
+
 class DiffTest(unittest.TestCase):
     def test_kinds(self):
         b = base_record()

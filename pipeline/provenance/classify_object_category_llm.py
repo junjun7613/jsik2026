@@ -220,7 +220,7 @@ def register_activity(record, before, activity_id):
         "script": SCRIPT_NAME,
         "type": ACTIVITY_TYPE,
         "model_id": MODEL_ID,
-        "timestamp": now_iso(),
+        "timestamp": change_log.run_timestamp(activity_id) or now_iso(),
         "generated_fields": list(GENERATED_FIELDS),
     })
 
