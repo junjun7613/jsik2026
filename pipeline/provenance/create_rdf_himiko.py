@@ -705,6 +705,11 @@ def _build_entity_refs(record: dict) -> list[str]:
                     entity_nodes.append(f'    a hmke:Entity ;')
                     entity_nodes.append(f'    owl:sameAs <https://www.wikidata.org/entity/{wikidata_qid}> .')
                     entity_nodes.append('')
+        # 碑文の称号表記から結んだ文脈付き実体（link_entity_in_context.py）。
+        # EntityInContext 自体は entity_in_context データセットにある。
+        for link in person.get('entity_in_context') or []:
+            if link.get('eic'):
+                lines.append(f'    hmki:referencesEntityInContext <{link["eic"]}> ;')
         age = person.get('age_at_death')
         if age is not None and age != '':
             try:

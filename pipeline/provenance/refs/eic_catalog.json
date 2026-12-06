@@ -1,0 +1,496 @@
+{
+ "_about": "碑文の人物言及から参照する EntityInContext の一覧。entity_in_context プロジェクトの septimius_severus_eic.trig（本番 Fuseki の entity_in_context データセットに入れる内容）から取得した。URI は版番号を持たない固定の URI で、改訂の履歴は同データセットの history グラフにある。時間的に重なりえない組（disjoint）は entity_in_context/overlap.py で求めた。",
+ "source_file": "entity_in_context/septimius_severus_eic.trig",
+ "source_endpoint": "http://54.92.185.36/entity_in_context/sparql",
+ "source_graphs": [
+  "http://epigraphic-careers.org/graph/eic/Septimius_Severus/researcher_A/2026-08-29"
+ ],
+ "overlap_from": "entity_in_context/overlap.py (septimius_severus_sample_cos_events.ttl)",
+ "entities": {
+  "http://epigraphic-careers.org/entity/Septimius_Severus": {
+   "eic": {
+    "cos. I suff.": "http://epigraphic-careers.org/eic/Septimius_Severus/cos_suff_I",
+    "cos. II": "http://epigraphic-careers.org/eic/Septimius_Severus/cos_II",
+    "cos. III": "http://epigraphic-careers.org/eic/Septimius_Severus/cos_III",
+    "cos. design. II": "http://epigraphic-careers.org/eic/Septimius_Severus/cos_design_II",
+    "imp. I": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_I",
+    "imp. II": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_II",
+    "imp. III": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_III",
+    "imp. IV": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_IV",
+    "imp. IX": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_IX",
+    "imp. V-VII": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_V_VII",
+    "imp. VIII": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_VIII",
+    "imp. X": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_X",
+    "imp. XI": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_XI",
+    "imp. XII": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_XII",
+    "imp. XIII": "http://epigraphic-careers.org/eic/Septimius_Severus/imp_XIII",
+    "trib. pot. I": "http://epigraphic-careers.org/eic/Septimius_Severus/trib_pot_I",
+    "trib. pot. II": "http://epigraphic-careers.org/eic/Septimius_Severus/trib_pot_II",
+    "trib. pot. III": "http://epigraphic-careers.org/eic/Septimius_Severus/trib_pot_III",
+    "trib. pot. XIX": "http://epigraphic-careers.org/eic/Septimius_Severus/trib_pot_XIX"
+   }
+  }
+ },
+ "disjoint": [
+  [
+   "cos. I suff.",
+   "cos. II"
+  ],
+  [
+   "cos. I suff.",
+   "cos. III"
+  ],
+  [
+   "cos. I suff.",
+   "imp. III"
+  ],
+  [
+   "cos. I suff.",
+   "imp. IV"
+  ],
+  [
+   "cos. I suff.",
+   "imp. IX"
+  ],
+  [
+   "cos. I suff.",
+   "imp. V-VII"
+  ],
+  [
+   "cos. I suff.",
+   "imp. X"
+  ],
+  [
+   "cos. I suff.",
+   "imp. XI"
+  ],
+  [
+   "cos. I suff.",
+   "imp. XII"
+  ],
+  [
+   "cos. I suff.",
+   "trib. pot. III"
+  ],
+  [
+   "cos. I suff.",
+   "trib. pot. XIX"
+  ],
+  [
+   "cos. II",
+   "cos. III"
+  ],
+  [
+   "cos. II",
+   "cos. design. II"
+  ],
+  [
+   "cos. II",
+   "imp. I"
+  ],
+  [
+   "cos. II",
+   "imp. II"
+  ],
+  [
+   "cos. II",
+   "imp. XII"
+  ],
+  [
+   "cos. II",
+   "trib. pot. I"
+  ],
+  [
+   "cos. II",
+   "trib. pot. XIX"
+  ],
+  [
+   "cos. III",
+   "cos. design. II"
+  ],
+  [
+   "cos. III",
+   "imp. I"
+  ],
+  [
+   "cos. III",
+   "imp. II"
+  ],
+  [
+   "cos. III",
+   "imp. III"
+  ],
+  [
+   "cos. III",
+   "imp. IV"
+  ],
+  [
+   "cos. III",
+   "imp. IX"
+  ],
+  [
+   "cos. III",
+   "imp. V-VII"
+  ],
+  [
+   "cos. III",
+   "imp. VIII"
+  ],
+  [
+   "cos. III",
+   "imp. X"
+  ],
+  [
+   "cos. III",
+   "trib. pot. I"
+  ],
+  [
+   "cos. III",
+   "trib. pot. II"
+  ],
+  [
+   "cos. III",
+   "trib. pot. III"
+  ],
+  [
+   "cos. design. II",
+   "imp. III"
+  ],
+  [
+   "cos. design. II",
+   "imp. IV"
+  ],
+  [
+   "cos. design. II",
+   "imp. IX"
+  ],
+  [
+   "cos. design. II",
+   "imp. V-VII"
+  ],
+  [
+   "cos. design. II",
+   "imp. X"
+  ],
+  [
+   "cos. design. II",
+   "imp. XI"
+  ],
+  [
+   "cos. design. II",
+   "imp. XII"
+  ],
+  [
+   "cos. design. II",
+   "trib. pot. III"
+  ],
+  [
+   "cos. design. II",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. I",
+   "imp. II"
+  ],
+  [
+   "imp. I",
+   "imp. III"
+  ],
+  [
+   "imp. I",
+   "imp. IV"
+  ],
+  [
+   "imp. I",
+   "imp. IX"
+  ],
+  [
+   "imp. I",
+   "imp. V-VII"
+  ],
+  [
+   "imp. I",
+   "imp. X"
+  ],
+  [
+   "imp. I",
+   "imp. XI"
+  ],
+  [
+   "imp. I",
+   "imp. XII"
+  ],
+  [
+   "imp. I",
+   "trib. pot. II"
+  ],
+  [
+   "imp. I",
+   "trib. pot. III"
+  ],
+  [
+   "imp. I",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. II",
+   "imp. III"
+  ],
+  [
+   "imp. II",
+   "imp. IV"
+  ],
+  [
+   "imp. II",
+   "imp. IX"
+  ],
+  [
+   "imp. II",
+   "imp. V-VII"
+  ],
+  [
+   "imp. II",
+   "imp. X"
+  ],
+  [
+   "imp. II",
+   "imp. XI"
+  ],
+  [
+   "imp. II",
+   "imp. XII"
+  ],
+  [
+   "imp. II",
+   "trib. pot. III"
+  ],
+  [
+   "imp. II",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. III",
+   "imp. IV"
+  ],
+  [
+   "imp. III",
+   "imp. IX"
+  ],
+  [
+   "imp. III",
+   "imp. V-VII"
+  ],
+  [
+   "imp. III",
+   "imp. X"
+  ],
+  [
+   "imp. III",
+   "imp. XI"
+  ],
+  [
+   "imp. III",
+   "imp. XII"
+  ],
+  [
+   "imp. III",
+   "trib. pot. I"
+  ],
+  [
+   "imp. III",
+   "trib. pot. III"
+  ],
+  [
+   "imp. III",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. IV",
+   "imp. IX"
+  ],
+  [
+   "imp. IV",
+   "imp. V-VII"
+  ],
+  [
+   "imp. IV",
+   "imp. X"
+  ],
+  [
+   "imp. IV",
+   "imp. XI"
+  ],
+  [
+   "imp. IV",
+   "imp. XII"
+  ],
+  [
+   "imp. IV",
+   "trib. pot. I"
+  ],
+  [
+   "imp. IV",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. IX",
+   "imp. V-VII"
+  ],
+  [
+   "imp. IX",
+   "imp. VIII"
+  ],
+  [
+   "imp. IX",
+   "imp. X"
+  ],
+  [
+   "imp. IX",
+   "imp. XI"
+  ],
+  [
+   "imp. IX",
+   "imp. XII"
+  ],
+  [
+   "imp. IX",
+   "trib. pot. I"
+  ],
+  [
+   "imp. IX",
+   "trib. pot. II"
+  ],
+  [
+   "imp. IX",
+   "trib. pot. III"
+  ],
+  [
+   "imp. IX",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. V-VII",
+   "imp. X"
+  ],
+  [
+   "imp. V-VII",
+   "imp. XI"
+  ],
+  [
+   "imp. V-VII",
+   "imp. XII"
+  ],
+  [
+   "imp. V-VII",
+   "trib. pot. I"
+  ],
+  [
+   "imp. V-VII",
+   "trib. pot. II"
+  ],
+  [
+   "imp. V-VII",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. VIII",
+   "imp. X"
+  ],
+  [
+   "imp. VIII",
+   "imp. XI"
+  ],
+  [
+   "imp. VIII",
+   "imp. XII"
+  ],
+  [
+   "imp. VIII",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. X",
+   "imp. XI"
+  ],
+  [
+   "imp. X",
+   "imp. XII"
+  ],
+  [
+   "imp. X",
+   "trib. pot. I"
+  ],
+  [
+   "imp. X",
+   "trib. pot. II"
+  ],
+  [
+   "imp. X",
+   "trib. pot. III"
+  ],
+  [
+   "imp. X",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. XI",
+   "imp. XII"
+  ],
+  [
+   "imp. XI",
+   "trib. pot. I"
+  ],
+  [
+   "imp. XI",
+   "trib. pot. II"
+  ],
+  [
+   "imp. XI",
+   "trib. pot. III"
+  ],
+  [
+   "imp. XI",
+   "trib. pot. XIX"
+  ],
+  [
+   "imp. XII",
+   "trib. pot. I"
+  ],
+  [
+   "imp. XII",
+   "trib. pot. II"
+  ],
+  [
+   "imp. XII",
+   "trib. pot. III"
+  ],
+  [
+   "imp. XII",
+   "trib. pot. XIX"
+  ],
+  [
+   "trib. pot. I",
+   "trib. pot. II"
+  ],
+  [
+   "trib. pot. I",
+   "trib. pot. III"
+  ],
+  [
+   "trib. pot. I",
+   "trib. pot. XIX"
+  ],
+  [
+   "trib. pot. II",
+   "trib. pot. III"
+  ],
+  [
+   "trib. pot. II",
+   "trib. pot. XIX"
+  ],
+  [
+   "trib. pot. III",
+   "trib. pot. XIX"
+  ]
+ ]
+}
