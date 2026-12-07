@@ -81,7 +81,7 @@ class VersionTest(unittest.TestCase):
         self.assertIn('tier_senatorial', tier(2)[0])
         self.assertIn('tier_municipal', tier(3)[0])
         self.assertFalse(any('location' in x for x in b[uri(0)]))
-        gen = lambda v: next(x for x in b[uri(v)] if 'generatedBy' in x)
+        gen = lambda v: next(x for x in b[uri(v)] if x.startswith('prov:wasGeneratedBy'))
         for v, act in enumerate(['extract', 'loc', 'v1.0', 'v1.1']):
             self.assertIn(f'activity/{act}>', gen(v))
         self.assertIn(f'prov:wasRevisionOf {uri(2)}', b[uri(3)][-1])
@@ -103,10 +103,41 @@ class VersionTest(unittest.TestCase):
         st = f'<{rdf.ENTITYREF_NS}EDCS-1/person/0/social_status/0>'
         body = ' '.join(b[st])
         self.assertIn('epig:socialStatus "decurio"', body)
-        self.assertIn('hmkia:generatedBy <http://epigraphic-careers.org/activity/extract>', body)
+        self.assertIn('prov:wasGeneratedBy <http://epigraphic-careers.org/activity/extract>', body)
+        self.assertIn('prov:generatedAtTime "2026-04-21T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>', body)
         self.assertIn('prov:wasInvalidatedBy <http://epigraphic-careers.org/activity/edit>', body)
         # 経歴の分類は版で表すので履歴グラフには出さない
         self.assertNotIn('position_tier', ' '.join(lines))
+
+    def test_reference_generation_and_influence(self):
+        b = blocks(rdf._build_entity_refs(self.r, self.h))
+        act = lambda a: f'<http://epigraphic-careers.org/activity/{a}>'
+        person = b[f'<{rdf.ENTITYREF_NS}EDCS-1/person/0>']
+        # 作成は抽出の一つだけ（PROV の生成の一意性）
+        self.assertEqual([x for x in person if x.startswith('prov:wasGeneratedBy')],
+                         [f'prov:wasGeneratedBy {act("extract")} ;'])
+        influenced = [x for x in person if x.startswith('prov:wasInfluencedBy')]
+        # 身分を変えた edit は数え、経歴（Statement の版で表す）だけを変えた行為は数えない
+        self.assertEqual(len(influenced), 1)
+        self.assertIn(act('edit'), influenced[0])
+        community = ' '.join(b[f'<{rdf.ENTITYREF_NS}EDCS-1/community/0>'])
+        self.assertIn(f'prov:wasGeneratedBy {act("extract")}', community)
+        self.assertNotIn('prov:wasInfluencedBy', community)
+        self.assertNotIn('hmkia:generatedBy', ' '.join(sum(b.values(), [])))
+
+    def test_provenance_graph_uses_prov_vocabulary(self):
+        acts = {'extract': {'activity_id': 'extract', 'type': 'extract', 'creation': True,
+                            'model_id': 'claude-x', 'timestamp': '2026-04-21T00:00:00Z'},
+                'scrape': {'activity_id': 'scrape', 'type': 'fix', 'date': '2026-01-15'}}
+        text = '\n'.join(rdf.build_provenance_graph(
+            acts, [{'uri': 'http://example.org/r', 'name': 'R'}]))
+        self.assertIn('prov:startedAtTime "2026-04-21T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>', text)
+        self.assertIn('prov:startedAtTime "2026-01-15T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>', text)
+        self.assertIn('a prov:SoftwareAgent ;', text)
+        self.assertIn('a prov:Person ;', text)
+        for old in ('hmkia:hasDate', 'prov:generatedAtTime', 'hmkia:agentName', 'hmkia:SoftwareAgent',
+                    'hmkia:HumanAgent', 'hmkia:associatedWith'):
+            self.assertNotIn(old, text)
 
     def test_revises_points_to_replaced_producer(self):
         rev = rdf.compute_revises([self.r])

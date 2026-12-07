@@ -5,12 +5,17 @@ HIMIKO-aligned RDF generation from provenance-annotated career graph JSON.
 Generates TriG output with HIMIKO upper ontology alignment:
   - graph/{id}/edcs/...   : hmkp:Source (史料物理層)
   - graph/{id}/claude/... : hmki:EntityReference + epig:*Statement (史料内在知識層)
-  - graph/provenance      : hmkia:InterpretationAct + hmkia:Agent (解釈行為層)
+  - graph/provenance      : hmkia:InterpretationAct + prov:Agent (解釈行為層)
 
 InterpretationAct は CreationAct / UpdateAct で型付けされる。
 UpdateAct は hmkia:revises で先行 Act を参照する。
-Statement はバージョン付き URI (_v0, _v1, ...) を持ち、
-UpdateAct が生成したバージョンは prov:wasRevisionOf で前バージョンを参照する。
+Statement はバージョン付き URI (_v0, _v1, ...) を持ち、各版は prov:wasGeneratedBy で
+それを生成した行為を、prov:wasRevisionOf で前バージョンを参照する。
+EntityReference は URI を固定し、prov:wasGeneratedBy で作成した行為を、
+prov:wasInfluencedBy で後から値を変えた行為を参照する（置き換えた値は history グラフ）。
+解釈行為の記述は既存の語彙に寄せる（hmk_ontology の himiko_interpretation.ttl 0.3.0）:
+主体 prov:wasAssociatedWith、時刻 prov:startedAtTime、主体の型 prov:SoftwareAgent /
+prov:Person と rdfs:label。hmkia:hasType / hasCriterion は値をリソースにするまで残す。
 
 All resource URIs are written as full IRIs <http://...> — no prefixed names for
 resources containing slashes or hyphens (TriG parser restriction).
@@ -141,6 +146,11 @@ def _int_lit(v) -> str:
 
 def _dt_lit(ts: str) -> str:
     return f'"{ts}"^^<{XSD_NS}dateTime>'
+
+
+def _start_lit(ts: str) -> str:
+    """prov:startedAtTime の値。範囲は xsd:dateTime なので、日付だけの値は 0 時にする。"""
+    return _dt_lit(ts if 'T' in ts else f'{ts}T00:00:00Z')
 
 
 def _safe_id(s: str) -> str:
@@ -296,7 +306,7 @@ def _emit_versions(lines: list, hist: RecordHistory, cands: list, uri_of, body_o
         lines.extend(body)
         act = hist.act_uri(i)
         if act:
-            lines.append(f'    hmkia:generatedBy {act} ;')
+            lines.append(f'    prov:wasGeneratedBy {act} ;')
         if prev_uri:
             lines.append(f'    prov:wasRevisionOf {prev_uri} ;')
         _close(lines)
@@ -395,12 +405,7 @@ def build_provenance_graph(all_activities: dict,
 
         ts = act.get('timestamp') or act.get('date') or ''
         if ts:
-            if 'T' in ts:
-                lines.append(f'    hmkia:hasDate {_dt_lit(ts)} ;')
-                lines.append(f'    prov:generatedAtTime {_dt_lit(ts)} ;')
-            else:
-                lines.append(f'    hmkia:hasDate "{ts}"^^<{XSD_NS}date> ;')
-                lines.append(f'    prov:generatedAtTime "{ts}"^^<{XSD_NS}date> ;')
+            lines.append(f'    prov:startedAtTime {_start_lit(ts)} ;')
 
         # UpdateAct: 値を置き換えた相手の行為（compute_revises）
         if not _is_creation_act(act):
@@ -420,16 +425,14 @@ def build_provenance_graph(all_activities: dict,
         if model_id and model_id != 'none' and model_id not in seen_agents:
             seen_agents.add(model_id)
             lines.append(f'  {_agent_uri(model_id)}')
-            lines.append(f'    a hmkia:SoftwareAgent , prov:SoftwareAgent ;')
-            lines.append(f'    hmkia:agentName {_lit(model_id)} ;')
+            lines.append(f'    a prov:SoftwareAgent ;')
             lines.append(f'    rdfs:label {_lit(model_id)} .')
             lines.append('')
 
     # Human agent nodes
     for r in researchers:
         lines.append(f'  <{r["uri"]}>')
-        lines.append(f'    a hmkia:HumanAgent , prov:Person ;')
-        lines.append(f'    hmkia:agentName {_lit(r["name"])} ;')
+        lines.append(f'    a prov:Person ;')
         lines.append(f'    rdfs:label {_lit(r["name"])} ;')
         if r.get('orcid'):
             lines.append(f'    owl:sameAs <{r["orcid"]}> ;')
@@ -468,10 +471,9 @@ def build_entity_links(record: dict, llm_date: str, scrape_date: str,
         f'  {scrape_act_uri}',
         f'    a <{HMKIA_NS}InterpretationCreationAct> ;',
         f'    <{HMKIA_NS}hasType> "scrape_edcs" ;',
-        f'    <{HMKIA_NS}hasDate> "{scrape_date}"^^xsd:date ;',
         f'    epig:activityType "scrape_edcs" ;',
         f'    epig:script "batch_scrape_new_edcs.py" ;',
-        f'    prov:generatedAtTime "{scrape_date}T00:00:00Z"^^xsd:dateTime .',
+        f'    prov:startedAtTime "{scrape_date}T00:00:00Z"^^xsd:dateTime .',
         '',
     ]
 
@@ -618,7 +620,45 @@ def build_source_graph(record: dict, scrape_date: str,
 
 # ── EntityReference + Statement graph (史料内在知識層) ────────────────────────
 
-def _build_entity_refs(record: dict) -> list[str]:
+def _ref_provenance(hist: 'RecordHistory | None', scope: str, skip: tuple = ()) -> list[str]:
+    """URI を固定した EntityReference の生成の行と更新の行。
+
+    prov:wasGeneratedBy はその参照が最初に現れた行為（ふつうは抽出）。PROV の生成の
+    一意性に従い一つだけにする。その後に参照の値を変えた行為は prov:wasInfluencedBy で
+    指す。skip の下（Statement として別に版を持つ経歴・恵与）だけを変えた行為は数えない。
+    変更の記録がない行為は、触れたかどうか分からないので指さない。
+    """
+    if hist is None or not hist.acts:
+        return []
+    acts = hist.acts
+    gen = hist.creation
+    if not hist.broken:
+        for i in range(len(acts)):
+            if hist.t.known(i) and change_log.get_at(hist.t.state_after(i), scope, None) is not None:
+                gen = i
+                break
+    out = []
+    if gen is not None:
+        out.append(f'    prov:wasGeneratedBy {hist.act_uri(gen)} ;')
+    excluded = tuple(f'{scope}.{k}' for k in skip)
+    seen = set()
+    for i, act in enumerate(acts):
+        if gen is None or i <= gen:
+            continue
+        ch = act.get('changes')
+        if not ch or change_log.is_empty(ch):
+            continue
+        if any(change_log.touches(c, scope) and not any(
+                c == e or c.startswith(e + '.') or c.startswith(e + '[') for e in excluded)
+               for c in change_log.changed_paths(ch)):
+            uri = hist.act_uri(i)
+            if uri not in seen:
+                seen.add(uri)
+                out.append(f'    prov:wasInfluencedBy {uri} ;')
+    return out
+
+
+def _build_entity_refs(record: dict, hist: 'RecordHistory | None' = None) -> list[str]:
     """Emit hmki:EntityReference nodes for all persons and communities."""
     edcs_id = record.get('edcs_id', 'Unknown')
     lines: list[str] = []
@@ -628,7 +668,7 @@ def _build_entity_refs(record: dict) -> list[str]:
     # so each person's own block stays contiguous.
     status_nodes: list[str] = []
 
-    for person in record.get('persons', []):
+    for p_idx, person in enumerate(record.get('persons', [])):
         p_name = person.get('person_name', '')
         if p_name in ('Parse Error', 'Error', 'No Text'):
             continue
@@ -675,6 +715,10 @@ def _build_entity_refs(record: dict) -> list[str]:
             lines.append(f'    epig:hasSocialStatusStatement {st_uri} ;')
             status_nodes.append(f'  {st_uri}')
             status_nodes.append(f'    a epig:SocialStatusStatement ;')
+            if hist is not None and hist.acts:
+                producer = hist.t.last_toucher(f'persons[{p_idx}].social_statuses', len(hist.acts))
+                if producer is not None:
+                    status_nodes.append(f'    prov:wasGeneratedBy {hist.act_uri(producer)} ;')
             status_nodes.append(
                 f'    epig:socialStatusCategory <{EPIGS_NS}{st["category"]}> ;')
             if st.get('subtype'):
@@ -747,6 +791,7 @@ def _build_entity_refs(record: dict) -> list[str]:
                     lines.append(f'    epig:deathPlaceSource {_lit(ps)} ;')
                 if place_ev:
                     lines.append(f'    epig:deathPlaceEvidence {_lit(place_ev)} ;')
+        lines += _ref_provenance(hist, f'persons[{p_idx}]', _REF_STATEMENT_KEYS['persons'])
 
         _close(lines)
         lines.append('')
@@ -754,7 +799,7 @@ def _build_entity_refs(record: dict) -> list[str]:
     lines.extend(entity_nodes)
     lines.extend(status_nodes)
 
-    for community in record.get('communities', []):
+    for c_idx, community in enumerate(record.get('communities', [])):
         c_name = community.get('community_name', '')
         if not c_name:
             continue
@@ -770,6 +815,7 @@ def _build_entity_refs(record: dict) -> list[str]:
             lines.append(f'    epig:communityType {_lit(community["community_type"])} ;')
         if community.get('evidence'):
             lines.append(f'    epig:evidence {_lit(community["evidence"])} ;')
+        lines += _ref_provenance(hist, f'communities[{c_idx}]', _REF_STATEMENT_KEYS['communities'])
 
         _close(lines)
         lines.append('')
@@ -819,7 +865,7 @@ def _build_career_statements(record: dict, hist: RecordHistory) -> tuple[list[st
 
     版は変更記録から作る: 経歴が最初に現れた行為の直後の状態が _v0、その後その経歴
     （persons[p].career_path[c]）の値を変えた行為ごとに _v1, _v2 …。各版はその行為の
-    直後の値を持ち、prov:wasRevisionOf で前の版を、hmkia:generatedBy でその行為を指す。
+    直後の値を持ち、prov:wasRevisionOf で前の版を、prov:wasGeneratedBy でその行為を指す。
     Adjacent positions in each person's career are linked latest-to-latest with
     epig:careerMentionedBefore, in epig:order order.
     Returns (lines, latest_uris) where latest_uris[i] is the most recent version URI
@@ -1268,7 +1314,7 @@ def build_history_graph(record: dict, hist: RecordHistory) -> list[str]:
     the reference by prov:specializationOf.
 
     旧値は変更記録から作る: 人物・共同体の属性を変えた行為ごとに、変わる前の値を
-    一つの状態として出す。hmkia:generatedBy はその値を最後に作った行為、
+    一つの状態として出す。prov:wasGeneratedBy はその値を最後に作った行為、
     prov:wasInvalidatedBy は値を変えた行為。述語の対応がない属性や、リスト・dict の
     値は prov:value に JSON で入れ、rdfs:label に属性の型を書く（捨てない）。
     """
@@ -1325,15 +1371,15 @@ def build_history_graph(record: dict, hist: RecordHistory) -> list[str]:
                                 out.append(f'    rdfs:label {_lit(label)} ;')
                             producer = hist.t.last_toucher(f'{scope}.{attr}', i)
                             if producer is not None:
-                                out.append(f'    hmkia:generatedBy {hist.act_uri(producer)} ;')
+                                out.append(f'    prov:wasGeneratedBy {hist.act_uri(producer)} ;')
                                 if act_time(producer):
-                                    out.append(f'    prov:generatedAtTime {_time_lit(act_time(producer))} ;')
+                                    out.append(f'    prov:generatedAtTime {_start_lit(act_time(producer))} ;')
                             out.append(f'    prov:wasInvalidatedBy {hist.act_uri(i)} ;')
                             if n > 0:
                                 out.append(f'    prov:wasRevisionOf <{ENTITYREF_NS}{_safe_id(edcs_id)}/'
                                            f'{kind}/{ref_id}/{attr}/{n - 1}> ;')
                             if act_time(i):
-                                out.append(f'    prov:invalidatedAtTime {_time_lit(act_time(i))} ;')
+                                out.append(f'    prov:invalidatedAtTime {_start_lit(act_time(i))} ;')
                             _close(out)
                             out.append('')
                 prev = i
@@ -1459,7 +1505,7 @@ def build_assessment_status_lines(record: dict) -> list:
                       '    hmkia:hasType "llm_judge" ;',
                       f'    hmkia:assesses {insc} ;']
             for model in sorted(m for m in (ev.get('models') or {}).values() if m):
-                lines.append(f'    hmkia:associatedWith {_agent_uri(model)} ;')
+                lines.append(f'    prov:wasAssociatedWith {_agent_uri(model)} ;')
             if ev.get('tier'):
                 lines.append(f'    hmkia:assessmentOutcome {_lit(ev["tier"])} ;')
             if ev.get('worst_outcome'):
@@ -1468,7 +1514,7 @@ def build_assessment_status_lines(record: dict) -> list:
                 lines.append(f'    hmkia:hasCriterion {_lit("judge prompt " + ev["prompt_hash"])} ;')
             fresh = ev.get('fresh', ev.get('fresh_fields', 0) > 0)
             lines.append(f'    hmkia:assessmentCurrent "{"true" if fresh else "false"}"^^xsd:boolean ;')
-            lines.append(f'    hmkia:hasDate {_dt_lit(ev["timestamp"])} .')
+            lines.append(f'    prov:startedAtTime {_start_lit(ev["timestamp"])} .')
         elif ev['kind'] == 'human_review':
             act = (f'<{ACTIVITY_NS}assessment/human_review-{_safe_id(ev.get("run_id") or "")}'
                    f'-{_safe_id(edcs_id)}-{_safe_id(ev.get("editor") or "")}>')
@@ -1476,12 +1522,12 @@ def build_assessment_status_lines(record: dict) -> list:
             lines += [f'  {act}', '    a hmkia:AssessmentAct ;',
                       '    hmkia:hasType "human_review" ;',
                       f'    hmkia:assesses {insc} ;',
-                      f'    hmkia:associatedWith {agent} ;']
+                      f'    prov:wasAssociatedWith {agent} ;']
             if 'fresh' in ev:
                 lines.append(f'    hmkia:assessmentCurrent "{"true" if ev["fresh"] else "false"}"^^xsd:boolean ;')
-            lines.append(f'    hmkia:hasDate {_dt_lit(ev["timestamp"])} .')
-            lines += [f'  {agent} a hmkia:HumanAgent , prov:Person ;',
-                      f'    hmkia:agentName {_lit(ev.get("editor") or "unknown")} .']
+            lines.append(f'    prov:startedAtTime {_start_lit(ev["timestamp"])} .')
+            lines += [f'  {agent} a prov:Person ;',
+                      f'    rdfs:label {_lit(ev.get("editor") or "unknown")} .']
     return lines
 
 
@@ -1498,7 +1544,7 @@ def build_intrinsic_graph(record: dict, llm_date: str, hist: RecordHistory
 
     lines = [f'{graph_uri} {{', '']
 
-    eref_lines = _build_entity_refs(record)
+    eref_lines = _build_entity_refs(record, hist)
     if eref_lines:
         lines += ['  # EntityReferences', ''] + eref_lines
 
