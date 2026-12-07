@@ -102,7 +102,7 @@ td:first-child{font-weight:700}
 <line x1="200" y1="78" x2="950" y2="78" stroke="currentColor" stroke-width="2"/>
 <g id="stations"></g>
 <g id="versions"></g>
-<text x="214" y="446" font-size="12.5" style="fill:var(--slate)">各版はその時点の全項目を持つ。新しい版は prov:wasRevisionOf で前の版を、hmkia:generatedBy で処理を指す。</text>
+<text x="214" y="446" font-size="12.5" style="fill:var(--slate)">各版はその時点の全項目を持つ。新しい版は prov:wasRevisionOf で前の版を、prov:wasGeneratedBy で処理を指す。</text>
 </svg>
 </div>
 <figcaption>上段の駅は実際の activities[] の並び（等間隔で、時間の比率ではない）。enrich は 4 回、classify は object と social_status の 2 回をまとめている。v1.0 の記録は以前の方式で消されていたため、移行時に value_history から復元した（restored）。schema_fix は何を変えたかが分からず、changes を持たない。</figcaption>
@@ -134,10 +134,10 @@ td:first-child{font-weight:700}
   prov:specializationOf &lt;…/entityref/EDCS-27100530/person/0&gt; ;
   prov:value "false" ;
   rdfs:label "persons[].has_career" ;
-  hmkia:generatedBy &lt;…/activity/extract_career_graph-…&gt; ;
-  prov:generatedAtTime "2026-04-21T18:18:11Z" ;
+  prov:wasGeneratedBy &lt;…/activity/extract_career_graph-…&gt; ;
+  prov:generatedAtTime "2026-04-21T18:18:11Z"^^xsd:dateTime ;
   prov:wasInvalidatedBy &lt;…/activity/classify_social_status-v1.0-…&gt; ;
-  prov:invalidatedAtTime "2026-10-16T04:34:17Z" .</pre></div>
+  prov:invalidatedAtTime "2026-10-16T04:34:16Z"^^xsd:dateTime .</pre></div>
 </div>
 </div>
 </div>

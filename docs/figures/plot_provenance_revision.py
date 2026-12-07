@@ -8,7 +8,7 @@ create_rdf_himiko.py が変更記録 (docs/CHANGE_LOG_SPEC.md) から出力す�
   graph/provenance            解釈行為。hmkia:revises は、その行為が置き換えた値を
                               作った行為 (値を足しただけの行為は抽出) を指す
   graph/{EDCS}/claude/{日付}   CareerStatement の版。値を変えた行為ごとに _vN ができ、
-                              prov:wasRevisionOf で前の版、hmkia:generatedBy で行為を指す
+                              prov:wasRevisionOf で前の版、prov:wasGeneratedBy で行為を指す
 
 を 1 枚に示す。版・行為・値・日付は
 pipeline/provenance/rdf_output_himiko/claude/all.trig (2026-12-04 生成) から取った。
@@ -163,7 +163,7 @@ def main():
     gen_pos = (row2_top - mid) / (row2_top - (act_top - act_h))
     for v, a, dashed in ((v0, a1, False), (v1, a2, False), (v2, a3, False),
                          (v3, a4, False), (v4, a5, True)):
-        arrow(ax, (a.cx, v.top), (a.cx, a.bottom), 'hmkia:generatedBy',
+        arrow(ax, (a.cx, v.top), (a.cx, a.bottom), 'prov:wasGeneratedBy',
               pos=gen_pos, off=(0.1, 0), ha='left', dashed=dashed)
     vy = v0.top - 0.42
     arrow(ax, (v1.x, vy), (v0.right, vy), 'prov:wasRevisionOf', off=(0, 0.2))
