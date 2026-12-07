@@ -15,7 +15,9 @@ EntityReference は URI を固定し、prov:wasGeneratedBy で作成した行為
 prov:wasInfluencedBy で後から値を変えた行為を参照する（置き換えた値は history グラフ）。
 解釈行為の記述は既存の語彙に寄せる（hmk_ontology の himiko_interpretation.ttl 0.3.0）:
 主体 prov:wasAssociatedWith、時刻 prov:startedAtTime、主体の型 prov:SoftwareAgent /
-prov:Person と rdfs:label。hmkia:hasType / hasCriterion は値をリソースにするまで残す。
+prov:Person と rdfs:label。行為の種別は epig:activityType の文字列だけで表す
+（hmkia:hasType は同じ値の重複だったので出さない）。評価行為の基準（judge のプロンプト）は
+hico:hasInterpretationCriterion で hico:InterpretationCriterion のリソースを指す。
 
 All resource URIs are written as full IRIs <http://...> — no prefixed names for
 resources containing slashes or hyphens (TriG parser restriction).
@@ -111,6 +113,7 @@ PREFIXES = f"""\
 @prefix hmki:   <{HMKI_NS}> .
 @prefix hmke:   <{HMKE_NS}> .
 @prefix hmkia:  <{HMKIA_NS}> .
+@prefix hico:   <http://purl.org/emmedi/hico/> .
 @prefix prov:   <{PROV_NS}> .
 @prefix xsd:    <{XSD_NS}> .
 @prefix rdfs:   <{RDFS_NS}> .
@@ -377,7 +380,6 @@ def build_provenance_graph(all_activities: dict,
         act_type = act.get('type', '')
         if act_type:
             lines.append(f'    epig:activityType {_lit(act_type)} ;')
-            lines.append(f'    hmkia:hasType {_lit(act_type)} ;')
 
         model_id = act.get('model_id') or act.get('model') or ''
 
@@ -470,7 +472,6 @@ def build_entity_links(record: dict, llm_date: str, scrape_date: str,
         '',
         f'  {scrape_act_uri}',
         f'    a <{HMKIA_NS}InterpretationCreationAct> ;',
-        f'    <{HMKIA_NS}hasType> "scrape_edcs" ;',
         f'    epig:activityType "scrape_edcs" ;',
         f'    epig:script "batch_scrape_new_edcs.py" ;',
         f'    prov:startedAtTime "{scrape_date}T00:00:00Z"^^xsd:dateTime .',
@@ -1502,7 +1503,7 @@ def build_assessment_status_lines(record: dict) -> list:
         if ev['kind'] == 'llm_judge' and ev.get('counted'):
             act = f'<{ACTIVITY_NS}assessment/llm_judge-{_safe_id(ev["run_id"])}-{_safe_id(edcs_id)}>'
             lines += [f'  {act}', '    a hmkia:AssessmentAct ;',
-                      '    hmkia:hasType "llm_judge" ;',
+                      '    epig:activityType "llm_judge" ;',
                       f'    hmkia:assesses {insc} ;']
             for model in sorted(m for m in (ev.get('models') or {}).values() if m):
                 lines.append(f'    prov:wasAssociatedWith {_agent_uri(model)} ;')
@@ -1510,17 +1511,22 @@ def build_assessment_status_lines(record: dict) -> list:
                 lines.append(f'    hmkia:assessmentOutcome {_lit(ev["tier"])} ;')
             if ev.get('worst_outcome'):
                 lines.append(f'    hmkia:judgeOutcome hmkia:outcome_{ev["worst_outcome"]} ;')
+            crit = None
             if ev.get('prompt_hash'):
-                lines.append(f'    hmkia:hasCriterion {_lit("judge prompt " + ev["prompt_hash"])} ;')
+                crit = f'<{ACTIVITY_NS}criterion/judge-prompt-{_safe_id(ev["prompt_hash"])}>'
+                lines.append(f'    hico:hasInterpretationCriterion {crit} ;')
             fresh = ev.get('fresh', ev.get('fresh_fields', 0) > 0)
             lines.append(f'    hmkia:assessmentCurrent "{"true" if fresh else "false"}"^^xsd:boolean ;')
             lines.append(f'    prov:startedAtTime {_start_lit(ev["timestamp"])} .')
+            if crit:
+                lines += [f'  {crit} a hico:InterpretationCriterion ;',
+                          f'    rdfs:label {_lit("judge prompt " + ev["prompt_hash"])} .']
         elif ev['kind'] == 'human_review':
             act = (f'<{ACTIVITY_NS}assessment/human_review-{_safe_id(ev.get("run_id") or "")}'
                    f'-{_safe_id(edcs_id)}-{_safe_id(ev.get("editor") or "")}>')
             agent = f'<{AGENT_NS}person/{_safe_id(ev.get("editor") or "unknown")}>'
             lines += [f'  {act}', '    a hmkia:AssessmentAct ;',
-                      '    hmkia:hasType "human_review" ;',
+                      '    epig:activityType "human_review" ;',
                       f'    hmkia:assesses {insc} ;',
                       f'    prov:wasAssociatedWith {agent} ;']
             if 'fresh' in ev:

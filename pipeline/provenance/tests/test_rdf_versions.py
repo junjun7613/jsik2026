@@ -136,8 +136,9 @@ class VersionTest(unittest.TestCase):
         self.assertIn('a prov:SoftwareAgent ;', text)
         self.assertIn('a prov:Person ;', text)
         for old in ('hmkia:hasDate', 'prov:generatedAtTime', 'hmkia:agentName', 'hmkia:SoftwareAgent',
-                    'hmkia:HumanAgent', 'hmkia:associatedWith'):
+                    'hmkia:HumanAgent', 'hmkia:associatedWith', 'hasType'):
             self.assertNotIn(old, text)
+        self.assertIn('epig:activityType "extract" ;', text)
 
     def test_revises_points_to_replaced_producer(self):
         rev = rdf.compute_revises([self.r])
