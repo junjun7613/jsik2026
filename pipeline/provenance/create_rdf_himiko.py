@@ -504,14 +504,23 @@ def build_entity_links(record: dict, llm_date: str, scrape_date: str,
     return lines + edcs_lines
 
 
-# ── Source graph (史料物理層) ──────────────────────────────────────────────────
+# ── Source graph (史料テキスト層: 媒体とテキスト) ────────────────────────────────
+
+# 史料テキスト層の Text の URI。atag (atag_epigraphy) の Text と同じ URI にして、
+# 碑文 (hmkp:Source) と、その本文の版・アノテーションを持つ atag 側をつなぐ。
+TEXT_NS = 'urn:himiko:resource:text:'
+
 
 def build_source_graph(record: dict, scrape_date: str,
                        career_latest: list[str],
                        benefaction_latest: list[str],
                        relationship_latest: list[str],
                        community_uris: list[str]) -> list[str]:
-    """Build the EDCS/source TriG block (hmkp:Source + hmkp:mentions links).
+    """Build the EDCS/source TriG block: the inscription (hmkp:Source), the Text it
+    bears (hmkp:bears), and the Text's hmkp:mentions links.
+
+    It is the text, not the medium, that mentions the statements and entities
+    (HIMIKO textual layer 2.0.0: the domain of hmkp:mentions is hmkp:Text).
 
     career_latest / benefaction_latest / relationship_latest are lists of the
     most-recent-version URIs for each statement slot, as returned by the
@@ -568,14 +577,16 @@ def build_source_graph(record: dict, scrape_date: str,
     if partner_url:
         lines.append(f'    schema:url <{partner_url}> ;')
 
-    # hmkp:mentions: Source → latest version of each Statement + all CommunityRefs
-    for uri in career_latest:
-        lines.append(f'    hmkp:mentions {uri} ;')
-    for uri in benefaction_latest:
-        lines.append(f'    hmkp:mentions {uri} ;')
-    for uri in relationship_latest:
-        lines.append(f'    hmkp:mentions {uri} ;')
-    for uri in community_uris:
+    text_uri = f'<{TEXT_NS}{edcs_id}>'
+    lines.append(f'    hmkp:bears {text_uri} ;')
+
+    _close(lines)
+    lines.append('')
+
+    # hmkp:mentions: Text → latest version of each Statement + all CommunityRefs
+    lines.append(f'  {text_uri}')
+    lines.append('    a hmkp:Text ;')
+    for uri in career_latest + benefaction_latest + relationship_latest + community_uris:
         lines.append(f'    hmkp:mentions {uri} ;')
 
     _close(lines)
