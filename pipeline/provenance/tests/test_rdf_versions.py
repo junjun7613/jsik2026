@@ -103,15 +103,15 @@ class VersionTest(unittest.TestCase):
         st = f'<{rdf.ENTITYREF_NS}EDCS-1/person/0/social_status/0>'
         body = ' '.join(b[st])
         self.assertIn('epig:socialStatus "decurio"', body)
-        self.assertIn('prov:wasGeneratedBy <http://epigraphic-careers.org/activity/extract>', body)
+        self.assertIn('prov:wasGeneratedBy <https://epigratlas.com/activity/extract>', body)
         self.assertIn('prov:generatedAtTime "2026-04-21T00:00:00Z"^^<http://www.w3.org/2001/XMLSchema#dateTime>', body)
-        self.assertIn('prov:wasInvalidatedBy <http://epigraphic-careers.org/activity/edit>', body)
+        self.assertIn('prov:wasInvalidatedBy <https://epigratlas.com/activity/edit>', body)
         # 経歴の分類は版で表すので履歴グラフには出さない
         self.assertNotIn('position_tier', ' '.join(lines))
 
     def test_reference_generation_and_influence(self):
         b = blocks(rdf._build_entity_refs(self.r, self.h))
-        act = lambda a: f'<http://epigraphic-careers.org/activity/{a}>'
+        act = lambda a: f'<https://epigratlas.com/activity/{a}>'
         person = b[f'<{rdf.ENTITYREF_NS}EDCS-1/person/0>']
         # 作成は抽出の一つだけ（PROV の生成の一意性）
         self.assertEqual([x for x in person if x.startswith('prov:wasGeneratedBy')],

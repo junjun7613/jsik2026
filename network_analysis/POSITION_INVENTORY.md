@@ -243,7 +243,7 @@ proconsul (1,010件)
 ### 6-1. 名前空間
 
 ```turtle
-@prefix epigp: <http://epigraphic-careers.org/ontology/position/> .
+@prefix epigp: <https://epigratlas.com/ontology/position/> .
 ```
 
 ### 6-2. クラス3つ・個体70

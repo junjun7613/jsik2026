@@ -616,7 +616,7 @@ certainty 内訳: explicit 18,214 / inferred 4,328
 ### 10-1. 名前空間
 
 ```turtle
-@prefix epigs: <http://epigraphic-careers.org/ontology/status/> .
+@prefix epigs: <https://epigratlas.com/ontology/status/> .
 ```
 
 `epigf:`（funding）/ `epigo:`（object）に倣う。

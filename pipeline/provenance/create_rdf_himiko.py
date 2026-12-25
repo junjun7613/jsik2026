@@ -74,7 +74,7 @@ def _load_sirar_mapping() -> dict:
 
 # ── Namespace bases ───────────────────────────────────────────────────────────
 
-BASE         = 'http://epigraphic-careers.org/'
+BASE         = 'https://epigratlas.com/'
 EPIG_NS      = BASE + 'ontology#'
 EPIGF_NS     = BASE + 'ontology/funding/'
 EPIGO_NS     = BASE + 'ontology/object/'
@@ -765,7 +765,7 @@ def _build_entity_refs(record: dict, hist: 'RecordHistory | None' = None) -> lis
         # EntityInContext 自体は entity_in_context データセットにある。
         for link in person.get('entity_in_context') or []:
             if link.get('eic'):
-                lines.append(f'    hmki:referencesEntityInContext <{link["eic"]}> ;')
+                lines.append(f'    hmki:referencesEntityInContext <{link["eic"].replace("http://epigraphic-careers.org/", BASE)}> ;')
         age = person.get('age_at_death')
         if age is not None and age != '':
             try:

@@ -352,7 +352,7 @@ epig:normalizedName の廃止について:
 10. 名前空間
 --------------------------------------------------------------------------------
 
-  @prefix epig:   <http://epigraphic-careers.org/ontology#> .
+  @prefix epig:   <https://epigratlas.com/ontology#> .
   @prefix hmkp:   <urn:himiko:ontology:physical:> .
   @prefix hmki:   <urn:himiko:ontology:intrinsic:> .
   @prefix hmke:   <urn:himiko:ontology:extrinsic:> .
@@ -364,7 +364,7 @@ epig:normalizedName の廃止について:
   @prefix pleiad: <https://pleiades.stoa.org/places/> .
   @prefix schema: <https://schema.org/> .
 
-  ベースURI:    <http://epigraphic-careers.org/>
+  ベースURI:    <https://epigratlas.com/>
   activity/     → 解釈行為
   agent/        → エージェント（ソフトウェア・人間）
   graph/        → 名前付きグラフ

@@ -10,7 +10,7 @@
 
 | ファイル | 名前空間プレフィックス | URN |
 |---|---|---|
-| `epig_ontology.ttl` | `epig:` | `http://epigraphic-careers.org/ontology#` |
+| `epig_ontology.ttl` | `epig:` | `https://epigratlas.com/ontology#` |
 | `hmk_owl/himiko_physical.ttl` | `hmkp:` | `urn:himiko:ontology:physical:` |
 | `hmk_owl/himiko_physical_tei.ttl` | `hmktei:` | `urn:himiko:ontology:physical:tei:` |
 | `hmk_owl/himiko_intrinsic.ttl` | `hmki:` | `urn:himiko:ontology:intrinsic:` |

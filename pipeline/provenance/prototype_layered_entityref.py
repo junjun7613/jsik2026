@@ -182,7 +182,7 @@ def build_layers(record: dict) -> dict:
             header.append(f'    prov:wasDerivedFrom <{base}> ;')
         header.append(
             f'    epig:interpretsInscription '
-            f'<http://epigraphic-careers.org/inscription/{_safe_id(edcs_id)}> .')
+            f'<https://epigratlas.com/inscription/{_safe_id(edcs_id)}> .')
         header.append('')
         out[graph_uri] = header + body
     return out

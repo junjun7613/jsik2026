@@ -208,7 +208,7 @@ statement の URI と JSON パスの対応は、`_build_*_statements` が最新�
 ```
 1. compute_assessment_status.py を実行
 2. create_rdf_himiko.py --model claude --merge を実行（all.trig は変わらない）
-3. DROP GRAPH <http://epigraphic-careers.org/graph/assessment-status>
+3. DROP GRAPH <https://epigratlas.com/graph/assessment-status>
 4. assessment_status.trig を POST /data（gzip）
 ```
 
@@ -216,17 +216,17 @@ statement の URI と JSON パスの対応は、`_build_*_statements` が最新�
 
 ```sparql
 PREFIX hmkia: <urn:himiko:ontology:interpretation:>
-PREFIX epig:  <http://epigraphic-careers.org/ontology#>
+PREFIX epig:  <https://epigratlas.com/ontology#>
 
 # 状態ごとの碑文数（epig:Inscription の型は source グラフにある）
 SELECT ?status (COUNT(?i) AS ?n) WHERE {
   GRAPH ?src { ?i a epig:Inscription }
-  GRAPH <http://epigraphic-careers.org/graph/assessment-status> { ?i hmkia:assessmentStatus ?status }
+  GRAPH <https://epigratlas.com/graph/assessment-status> { ?i hmkia:assessmentStatus ?status }
 } GROUP BY ?status
 
 # judge の後に値が変わって失効した statement
 SELECT ?stmt ?was WHERE {
-  GRAPH <http://epigraphic-careers.org/graph/assessment-status> {
+  GRAPH <https://epigratlas.com/graph/assessment-status> {
     ?stmt hmkia:staleAssessmentStatus ?was .
     FILTER(CONTAINS(STR(?stmt), "/mk/"))
   } }
