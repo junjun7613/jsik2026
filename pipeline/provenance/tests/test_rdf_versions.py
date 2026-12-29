@@ -166,5 +166,39 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(rev['edit'], {'extract'})
 
 
+class SurfaceFormTest(unittest.TestCase):
+    """碑文上の表記は hmki:surfaceForm、読みやすい形は rdfs:label（epig:personName は廃止）。"""
+
+    def person(self, **names):
+        out = blocks(rdf._build_entity_refs(
+            {'edcs_id': 'EDCS-1', 'persons': [{'person_id': 0, **names}]}))
+        return out[f'<{rdf.ENTITYREF_NS}EDCS-1/person/0>']
+
+    def values(self, body, predicate):
+        return [ln for ln in body if ln.startswith(predicate + ' ')]
+
+    def test_surface_form_is_the_spelling_on_the_stone(self):
+        body = self.person(person_name='Iulia L(uci) f(ilia) Sev[era]',
+                           person_name_readable='Iulia Severa, daughter of Lucius')
+        self.assertEqual(self.values(body, 'hmki:surfaceForm'),
+                         ['hmki:surfaceForm "Iulia L(uci) f(ilia) Sev[era]" ;'])
+        self.assertIn('rdfs:label "Iulia Severa, daughter of Lucius"', ' '.join(body))
+        self.assertNotIn('epig:personName', ' '.join(body))
+
+    def test_no_label_when_the_readable_form_adds_nothing(self):
+        for readable in ('Memmius', '', None):
+            body = self.person(person_name='Memmius', person_name_readable=readable)
+            self.assertEqual(self.values(body, 'rdfs:label'), [])
+
+    def test_readable_form_stands_in_for_an_empty_name(self):
+        body = ' '.join(self.person(person_name='', person_name_readable='Memmius'))
+        self.assertIn('hmki:surfaceForm "Memmius"', body)
+        self.assertNotIn('rdfs:label', body)
+
+    def test_history_uses_the_same_predicates(self):
+        self.assertEqual(rdf.HISTORY_FIELD_PREDICATE['persons[].person_name'], 'hmki:surfaceForm')
+        self.assertEqual(rdf.HISTORY_FIELD_PREDICATE['persons[].person_name_readable'], 'rdfs:label')
+
+
 if __name__ == '__main__':
     unittest.main()

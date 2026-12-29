@@ -73,7 +73,7 @@ EDCSグラフ（資料テキスト層）に入るもの:
 
 LLMグラフ（資料内在知識層）に入るもの:
   - epig:PersonReference / epig:CommunityReference（hmki:EntityReference 系）
-  - 人物・共同体の属性（epig:personName, epig:socialStatus, epig:gender,
+  - 人物・共同体の属性（hmki:surfaceForm, epig:socialStatus, epig:gender,
     epig:ethnicity, epig:ageAtDeath, epig:isDivinity 等）
   - epig:CareerStatement / epig:BenefactionStatement / epig:RelationshipStatement
     （いずれもバージョン付き URI、§4）
@@ -336,6 +336,7 @@ hmk_ontology 側で owl:deprecated true が付与されている:
   epig:PersonRelationship  → epig:RelationshipStatement を使用
   epig:RelationshipVersion → prov:Entity を使用
   epig:normalizedName      → hmki:normalizedForm を使用（2026-10-15 廃止）
+  epig:personName          → hmki:surfaceForm を使用（2026-12-29 廃止）
 
 epig:normalizedName の廃止について:
   正規化表記が人物 = epig:normalizedName、共同体 = hmki:normalizedForm の
@@ -343,6 +344,17 @@ epig:normalizedName の廃止について:
   エディタの人物クエリは当初から hmki:normalizedForm を読んでいたため、
   人物の正規化名が画面に出ない不具合が生じていた（皇帝 8,665 件）。
   hmki:normalizedForm に統一し、RDF を再生成して解消済み。
+
+epig:personName の廃止について:
+  HIMIKO は hmki:surfaceForm を「史料上の表記（綴り字そのまま）」と定義して
+  いるが、人物では碑文上の表記（person_name）が epig:personName に、読みやすい
+  形（person_name_readable）が hmki:surfaceForm に入っていた。
+  碑文上の表記を hmki:surfaceForm に移し、読みやすい形は、碑文上の表記と違う
+  ときだけ rdfs:label に出す。person_name が空のときは読みやすい形を
+  hmki:surfaceForm に使う。
+  読みやすい形は "daughter of Lucius" のような説明を含むことがあるので、
+  hmki:normalizedForm には入れない（皇帝の同定の手がかりも変えずに済む）。
+  JSON のキーと中身は変えていない。
 
 現行の create_rdf_himiko.py はこれらを出力しない。
 旧い出力ファイルや外部で書かれたクエリには残っている可能性があるため、

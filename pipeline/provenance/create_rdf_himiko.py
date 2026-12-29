@@ -705,15 +705,18 @@ def _build_entity_refs(record: dict, hist: 'RecordHistory | None' = None) -> lis
         p_id   = person.get('person_id', 0)
         p_uri  = _eref_person(edcs_id, p_id)
 
-        surface = (person.get('person_name_readable')
-                   or person.get('person_name', ''))
+        # hmki:surfaceForm = 碑文上の表記（HIMIKO の定義）。空のときだけ読みやすい形で代える。
+        # epig:personName は出力しない（2026-12-29 廃止。RDF_DESIGN.txt 9 節）
+        readable = person.get('person_name_readable') or ''
+        surface = p_name or readable
         lines.append(f'  {p_uri}')
         lines.append(f'    a epig:PersonReference ;')
         if surface:
             lines.append(f'    hmki:surfaceForm {_lit(surface)} ;')
+        # 読みやすい形は表示用のラベル
+        if readable and readable != surface:
+            lines.append(f'    rdfs:label {_lit(readable)} ;')
 
-        if p_name:
-            lines.append(f'    epig:personName {_lit(p_name)} ;')
         if person.get('praenomen'):
             lines.append(f'    epig:praenomen {_lit(person["praenomen"])} ;')
         if person.get('nomen'):
@@ -1296,8 +1299,8 @@ def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[l
 # history graph.  Statements (career, benefaction) carry their own _vN chain.
 # An attribute without an entry here is still emitted, as prov:value (JSON).
 HISTORY_FIELD_PREDICATE = {
-    'persons[].person_name':                       'epig:personName',
-    'persons[].person_name_readable':              'hmki:surfaceForm',
+    'persons[].person_name':                       'hmki:surfaceForm',
+    'persons[].person_name_readable':              'rdfs:label',
     'persons[].praenomen':                         'epig:praenomen',
     'persons[].nomen':                             'epig:nomen',
     'persons[].cognomen':                          'epig:cognomen',

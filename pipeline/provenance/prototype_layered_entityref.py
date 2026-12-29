@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 PROTOTYPE — not part of the pipeline.
+旧方式: epig:personName（2026-12-29 廃止）を使う。現在の出力は create_rdf_himiko.py を参照。
 
 Trial generator for the "layered EntityReference" proposal (案E): record each
 interpretation act's contribution to a PersonReference in its own named graph,

@@ -104,8 +104,8 @@ Output format (JSON):
   "persons": [
     {
       "person_id": 0,
-      "person_name": "Name of the person (Latin form)",
-      "person_name_readable": "Name of the person (readable form)",
+      "person_name": "Name of the person exactly as written in the inscription (Latin), keeping the editorial marks for expanded abbreviations and restorations, i.e. ( ) and [ ]",
+      "person_name_readable": "Name of the person in a readable form for display",
       "praenomen": "Praenomen (first name, e.g., Gaius, Marcus, Lucius) if identifiable",
       "nomen": "Nomen gentilicium (family name, e.g., Iulius, Cornelius) if identifiable",
       "cognomen": "Cognomen (surname, e.g., Caesar, Scipio) if identifiable",
