@@ -549,8 +549,8 @@ def build_source_graph(record: dict, scrape_date: str,
     lines.append(f'    a epig:Inscription ;')
     lines.append(f'    epig:edcsId {_lit(edcs_id)} ;')
 
-    if orig.get('inscription'):
-        lines.append(f'    epig:inscriptionText {_lit(orig["inscription"])} ;')
+    # 本文は碑文ではなくテキストの版 (hmkp:textContent、atag) が持つ。
+    # epig:inscriptionText は出力しない（2026-12-29 廃止。RDF_DESIGN.txt 9 節）
 
     if orig.get('province'):
         prov_uri = f'<{PROVINCE_NS}{_safe_id(orig["province"])}>'

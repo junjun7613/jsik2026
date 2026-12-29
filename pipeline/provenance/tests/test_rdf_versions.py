@@ -200,5 +200,17 @@ class SurfaceFormTest(unittest.TestCase):
         self.assertEqual(rdf.HISTORY_FIELD_PREDICATE['persons[].person_name_readable'], 'rdfs:label')
 
 
+class InscriptionTextTest(unittest.TestCase):
+    def test_inscription_does_not_carry_the_text(self):
+        """本文はテキストの版（hmkp:textContent、atag）が持つ（epig:inscriptionText は廃止）。"""
+        text = '\n'.join(rdf.build_source_graph(
+            {'edcs_id': 'EDCS-1', 'original_data': {'inscription': 'D(is) M(anibus)', 'place': 'Thugga'}},
+            '2026-01-15', [], [], [], []))
+        self.assertIn('epig:edcsId "EDCS-1"', text)
+        self.assertIn('epig:findspot', text)
+        self.assertNotIn('inscriptionText', text)
+        self.assertNotIn('D(is) M(anibus)', text)
+
+
 if __name__ == '__main__':
     unittest.main()
