@@ -43,8 +43,8 @@ hmk_ontology 側で owl:deprecated 指定済みである（§9）。
 
 各碑文に対して最大3つの Named Graph を生成する:
 
-  <graph/EDCS-12345/edcs/2026-01-15>    # 史料物理層（EDCSスクレイプ）
-  <graph/EDCS-12345/claude/2026-02-10>  # 史料内在知識層（LLM解釈）
+  <graph/EDCS-12345/edcs/2026-01-15>    # 資料テキスト層（EDCSスクレイプ）
+  <graph/EDCS-12345/claude/2026-02-10>  # 資料内在知識層（LLM解釈）
   <graph/EDCS-12345/history>            # 過去値の退避先（§6、該当時のみ）
 
 加えて、全碑文・全実行にまたがる共有グラフを1つ持つ:
@@ -56,7 +56,7 @@ extract アクティビティの timestamp 先頭10文字から決まる。
 
 ----
 
-EDCSグラフ（史料物理層）に入るもの:
+EDCSグラフ（資料テキスト層）に入るもの:
   - epig:Inscription リソース
   - epig:inscriptionText, epig:datingFrom, epig:datingTo
   - epig:findspot → epig:Place, epig:province → epig:Province
@@ -71,7 +71,7 @@ EDCSグラフ（史料物理層）に入るもの:
     2026-10-15）。それ以前は range が Statement のみで、CommunityReference を
     指す 12,642 トリプルが range 違反になっていた。
 
-LLMグラフ（史料内在知識層）に入るもの:
+LLMグラフ（資料内在知識層）に入るもの:
   - epig:PersonReference / epig:CommunityReference（hmki:EntityReference 系）
   - 人物・共同体の属性（epig:personName, epig:socialStatus, epig:gender,
     epig:ethnicity, epig:ageAtDeath, epig:isDivinity 等）

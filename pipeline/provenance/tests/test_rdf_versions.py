@@ -97,6 +97,24 @@ class VersionTest(unittest.TestCase):
         r1 = f'<{rdf.MK_NS}EDCS-1/relationship/1_v0>'
         self.assertIn('activity/reextract>', ' '.join(b[r1]))
 
+    def test_community_dedicator(self):
+        """共同体が奉献者の関係は source が共同体になり、番号は人物が主体の関係の後に付く。"""
+        ded = {'source_person_id': None, 'target_community_id': 0, 'type': 'dedication', 'property': 'dedicator'}
+        rec = {'edcs_id': 'EDCS-1', 'person_relationships': [
+            {**ded, 'target_person_id': 0},
+            {'source_person_id': 0, 'target_person_id': 1, 'type': 'family'},
+            {**ded, 'target_person_id': None},
+            {**ded, 'target_person_id': 0, 'property': 'dedicatee'}]}
+        lines, latest = rdf._build_relationship_statements(rec, rdf.RecordHistory(rec))
+        b = blocks(lines)
+        person, community = rdf._eref_person('EDCS-1', 0), rdf._eref_community('EDCS-1', 0)
+        self.assertEqual(len(latest), 3)
+        text = {u: ' '.join(str(x) for x in b[u]) if not isinstance(b[u], str) else b[u] for u in latest}
+        self.assertIn(f'epig:source {person}', text[latest[0]])
+        self.assertIn(f'epig:source {community}', text[latest[1]])
+        self.assertIn(f'epig:target {person}', text[latest[1]])
+        self.assertNotIn('epig:target', text[latest[2]])
+
     def test_history_graph_for_reference_attribute(self):
         lines = rdf.build_history_graph(self.r, self.h)
         b = blocks(lines)

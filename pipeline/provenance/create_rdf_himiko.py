@@ -56,6 +56,11 @@ def _load_pleiades_mapping() -> dict:
 
 PLEIADES_MAP: dict = {}  # populated in main()
 SIRAR_MAP: dict = {}     # populated in main()
+# EDCS ID → そのテキストの現在の版の URI (atag の export_text_versions.py が書き出す)。
+# 言及 (hmkp:mentions) は版から結ぶ (史料テキスト層 2.4.0)。
+TEXT_VERSIONS: dict = {}  # populated in main()
+TEXT_VERSIONS_PATH = Path('/Users/junogawa/Dropbox/PC/Projects/atag/EDCS/text_versions.json')
+_NO_VERSION: list = []   # 版がなく言及を結べなかったテキスト
 
 def _load_sirar_mapping() -> dict:
     import csv
@@ -358,6 +363,7 @@ def build_provenance_graph(all_activities: dict,
         uri   – project-internal URI string (e.g. 'http://.../agent/person/researcher-0')
         name  – display name string
         orcid – optional ORCID URI string (e.g. 'https://orcid.org/0000-...')
+    研究者は LLM を用いた行為にだけ学術責任者として付ける。規則に基づく処理には主体を記録しない。
     """
     researchers = researchers or []
     lines = [f'<{GRAPH_NS}provenance> {{', '']
@@ -383,14 +389,17 @@ def build_provenance_graph(all_activities: dict,
 
         model_id = act.get('model_id') or act.get('model') or ''
 
+        uses_llm = bool(model_id) and model_id != 'none'
+        act_researchers = researchers if uses_llm else []
+
         # prov:wasAssociatedWith shortcut triples (software + all researchers)
-        if model_id and model_id != 'none':
+        if uses_llm:
             lines.append(f'    prov:wasAssociatedWith {_agent_uri(model_id)} ;')
-        for r in researchers:
+        for r in act_researchers:
             lines.append(f'    prov:wasAssociatedWith <{r["uri"]}> ;')
 
         # prov:qualifiedAssociation — software as executor
-        if model_id and model_id != 'none':
+        if uses_llm:
             lines.append(f'    prov:qualifiedAssociation [')
             lines.append(f'        a prov:Association ;')
             lines.append(f'        prov:agent {_agent_uri(model_id)} ;')
@@ -398,7 +407,7 @@ def build_provenance_graph(all_activities: dict,
             lines.append(f'    ] ;')
 
         # prov:qualifiedAssociation — each researcher as responsible party
-        for r in researchers:
+        for r in act_researchers:
             lines.append(f'    prov:qualifiedAssociation [')
             lines.append(f'        a prov:Association ;')
             lines.append(f'        prov:agent <{r["uri"]}> ;')
@@ -517,10 +526,12 @@ def build_source_graph(record: dict, scrape_date: str,
                        relationship_latest: list[str],
                        community_uris: list[str]) -> list[str]:
     """Build the EDCS/source TriG block: the inscription (hmkp:Source), the Text it
-    bears (hmkp:bears), and the Text's hmkp:mentions links.
+    bears (hmkp:bears), and the hmkp:mentions links from the Text's current version.
 
-    It is the text, not the medium, that mentions the statements and entities
-    (HIMIKO textual layer 2.0.0: the domain of hmkp:mentions is hmkp:Text).
+    What a text mentions is a judgement about a reading of it, so the mentions
+    start from the version (HIMIKO textual layer 2.4.0: the domain of
+    hmkp:mentions is hmkp:TextVersion).  The version is the one atag holds as
+    current (TEXT_VERSIONS).  A text without a version gets no mentions.
 
     career_latest / benefaction_latest / relationship_latest are lists of the
     most-recent-version URIs for each statement slot, as returned by the
@@ -583,14 +594,21 @@ def build_source_graph(record: dict, scrape_date: str,
     _close(lines)
     lines.append('')
 
-    # hmkp:mentions: Text → latest version of each Statement + all CommunityRefs
-    lines.append(f'  {text_uri}')
-    lines.append('    a hmkp:Text ;')
-    for uri in career_latest + benefaction_latest + relationship_latest + community_uris:
-        lines.append(f'    hmkp:mentions {uri} ;')
-
-    _close(lines)
+    lines.append(f'  {text_uri} a hmkp:Text .')
     lines.append('')
+
+    # hmkp:mentions: current TextVersion → latest version of each Statement + all CommunityRefs
+    mentioned = career_latest + benefaction_latest + relationship_latest + community_uris
+    version = TEXT_VERSIONS.get(edcs_id)
+    if version:
+        lines.append(f'  <{version}>')
+        lines.append(f'    hmkp:isReadingOf {text_uri} ;')
+        for uri in mentioned:
+            lines.append(f'    hmkp:mentions {uri} ;')
+        _close(lines)
+        lines.append('')
+    elif mentioned:
+        _NO_VERSION.append(edcs_id)
 
     # ExternalDatabaseLink resource nodes
     edcs_num = edcs_id.replace('EDCS-', '')
@@ -1191,6 +1209,13 @@ def _rel_ident(rel: dict) -> tuple:
             rel.get('target_community_id'))
 
 
+def _is_community_dedication(rel: dict) -> bool:
+    """主体の人物がなく、共同体が奉献者である関係か。"""
+    return (rel.get('source_person_id') is None and rel.get('target_community_id') is not None
+            and rel.get('type') == 'dedication'
+            and rel.get('property') in ('dedicator', 'person-who-erected'))
+
+
 def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[list[str], list[str]]:
     """
     Emit versioned epig:RelationshipStatement nodes from person_relationships.
@@ -1200,6 +1225,10 @@ def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[l
     複数あれば property が同じものを優先する。中身が変わった行為ごとに版ができ、
     再抽出で一度消えて戻された関係（restore_community_relationships）は、
     抽出時と同じ中身なので抽出の版のまま残る。
+
+    source_person_id が空の奉献は、共同体（target_community_id）が奉献者である。
+    epig:source を共同体、epig:target を奉献の相手の人物とする（相手の人物がなければ
+    target は出さない）。番号は人物が主体の関係の後に振り、既存の URI を変えない。
 
     Returns (lines, latest_uris) where latest_uris[i] is the most recent version URI
     for statement slot i — used by build_source_graph for hmkp:mentions.
@@ -1215,14 +1244,18 @@ def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[l
         src_p_id = rel_dict.get('source_person_id')
         tgt_p_id = rel_dict.get('target_person_id')
         tgt_c_id = rel_dict.get('target_community_id')
-        src_uri = _eref_person(edcs_id, src_p_id)
-        tgt_uri = (_eref_person(edcs_id, tgt_p_id) if tgt_p_id is not None
-                   else _eref_community(edcs_id, tgt_c_id))
-        out = ['    a epig:RelationshipStatement ;',
-               f'    hmki:references {src_uri} ;',
-               f'    hmki:references {tgt_uri} ;',
-               f'    epig:source {src_uri} ;',
-               f'    epig:target {tgt_uri} ;']
+        if src_p_id is None:
+            src_uri = _eref_community(edcs_id, tgt_c_id)
+            tgt_uri = _eref_person(edcs_id, tgt_p_id) if tgt_p_id is not None else None
+        else:
+            src_uri = _eref_person(edcs_id, src_p_id)
+            tgt_uri = (_eref_person(edcs_id, tgt_p_id) if tgt_p_id is not None
+                       else _eref_community(edcs_id, tgt_c_id))
+        out = ['    a epig:RelationshipStatement ;']
+        out += [f'    hmki:references {u} ;' for u in (src_uri, tgt_uri) if u]
+        out.append(f'    epig:source {src_uri} ;')
+        if tgt_uri:
+            out.append(f'    epig:target {tgt_uri} ;')
         if rel_dict.get('type'):
             out.append(f'    epig:relationshipType {_lit(rel_dict["type"])} ;')
         if rel_dict.get('property'):
@@ -1231,8 +1264,9 @@ def _build_relationship_statements(record: dict, hist: RecordHistory) -> tuple[l
             out.append(f'    epig:evidence {_lit(rel_dict["property_text"])} ;')
         return out, []
 
-    for k, rel in enumerate(rels):
-        if rel.get('source_person_id') is None:
+    for k, rel in sorted(enumerate(rels), key=lambda kr: kr[1].get('source_person_id') is None):
+        if rel.get('source_person_id') is None and not _is_community_dedication(rel):
+            _WARN['主体を決められない関係（出さない）'] += 1
             continue
         if rel.get('target_person_id') is None and rel.get('target_community_id') is None:
             continue
@@ -1692,6 +1726,9 @@ def main() -> int:
             'Repeat for multiple researchers.'
         ),
     )
+    parser.add_argument('--text-versions', default=str(TEXT_VERSIONS_PATH),
+                        help='JSON of EDCS ID → current TextVersion URI (atag export_text_versions.py); '
+                             'hmkp:mentions starts from these versions')
     parser.add_argument('--assessment-status', default=str(ASSESSMENT_STATUS_PATH),
                         help='assessment_status.json from compute_assessment_status.py; '
                              'written to <output>/<model>/assessment_status.trig '
@@ -1715,9 +1752,10 @@ def main() -> int:
         if name and uri:
             parsed_researchers.append({'name': name, 'uri': uri, 'orcid': orcid})
 
-    global PLEIADES_MAP, SIRAR_MAP
+    global PLEIADES_MAP, SIRAR_MAP, TEXT_VERSIONS
     PLEIADES_MAP = _load_pleiades_mapping()
     SIRAR_MAP = _load_sirar_mapping()
+    TEXT_VERSIONS = json.loads(Path(args.text_versions).read_text(encoding='utf-8'))
 
     input_base = Path(args.input_dir) if args.input_dir else INPUT_DIR
     output_base = Path(args.output_dir) if args.output_dir else OUTPUT_DIR
@@ -1802,6 +1840,9 @@ def main() -> int:
     print('=' * 70)
     print(f'Files written  : {total_files}')
     print(f'Records output : {total_records}')
+    if _NO_VERSION:
+        print(f'No text version (mentions omitted): {len(_NO_VERSION)} '
+              f'e.g. {", ".join(sorted(_NO_VERSION)[:5])}')
     print('=' * 70)
     return 0
 
