@@ -30,6 +30,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from original_texts import load_original_texts
+
 # Load .env from project root (inscription_llm/.env)
 load_dotenv(Path(__file__).parent.parent / ".env")
 
@@ -90,7 +92,8 @@ def parse_inscriptions(ttl_path: Path) -> list[dict]:
     Each dict contains:
         id        – EDCS-ID string (used as Pinecone vector ID)
         comment   – rdfs:comment text (to be embedded)
-        text      – epig:text (inscription text)
+        text      – EDCS text with editorial marks (from the career graph JSON;
+                    the RDF does not hold it)
         place     – local name of epig:place URI
         province  – local name of epig:province URI
         pleiades  – epig:pleiadesId value
@@ -103,6 +106,7 @@ def parse_inscriptions(ttl_path: Path) -> list[dict]:
     g.parse(str(ttl_path), format="turtle")
     print(f"  Loaded {len(g)} triples")
 
+    texts = load_original_texts()
     inscriptions = []
 
     for subj in g.subjects(RDF.type, EPIG.Inscription):
@@ -116,8 +120,8 @@ def parse_inscriptions(ttl_path: Path) -> list[dict]:
         if not comment:
             continue
 
-        # epig:text
-        text = str(g.value(subj, EPIG.text) or "")
+        # Inscription text (from the career graph JSON; the RDF does not hold it)
+        text = texts.get(edcs_id, "")
 
         # place (local name of URI)
         place_uri = g.value(subj, EPIG.place)
